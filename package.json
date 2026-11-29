@@ -357,7 +357,7 @@
     "@lumine-code/etch": "github:lumine-code/etch#7e6286baabfdc512f8fd77d03c22e10502aaa50e",
     "@mathjax/src": "^4.1.3",
     "anser": "^2.3.5",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "jupyter-matplotlib": "^0.12.0",
     "lodash": "^4.18.1",
     "natural-compare-lite": "^1.4.1",
