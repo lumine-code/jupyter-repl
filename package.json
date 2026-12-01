@@ -351,7 +351,6 @@
   },
   "dependencies": {
     "@jupyter-widgets/base": "^6.0.12",
-    "@jupyter-widgets/base-manager": "^1.0.13",
     "@jupyter-widgets/controls": "^5.0.13",
     "@jupyterlab/services": "^7.6.6",
     "@lumine-code/etch": "github:lumine-code/etch#1d3f2b8886780e738d1aa973e6cc23c91060b926",
@@ -363,18 +362,19 @@
     "natural-compare-lite": "^1.4.1",
     "node-fetch": "^3.3.2",
     "plotly.js-dist": "^4.3.1",
-    "sanitize-html": "^2.18.2",
     "ws": "^8.23.1",
     "zeromq": "^6.8.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@jupyter-widgets/base-manager": "^1.0.13",
     "@lumine-code/event-kit": "github:lumine-code/event-kit#6b07a0eade6e146b1d3ea3d5ca730ceae2f68b7c",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
+    "sanitize-html": "^2.18.2",
     "vega": "^6.4.0",
     "vega-embed": "^7.4.0",
     "vega-lite": "^6.5.0"
