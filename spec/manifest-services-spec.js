@@ -65,6 +65,14 @@ describe("the output scroll setting", () => {
   });
 });
 
+describe("the shipped widget bundle", () => {
+  it("includes the base64 codec in the shipped widget bundle", () => {
+    const fs = require("node:fs");
+    const bundle = fs.readFileSync(require.resolve("../lib/vendor/jupyter-widgets"), "utf8");
+    expect(bundle).not.toMatch(/\brequire\(["']base64-js["']\)/);
+  });
+});
+
 describe("what activation is allowed to load", () => {
   // Activating and providing the service parses only package-local code. The native kernel
   // transport and the heavy renderers must stay behind lazy, function-body

@@ -10,11 +10,9 @@
 // carrying an opt-in prefix, so a dependency goes straight to Node's loader and
 // fails there exactly as it does under plain node.
 //
-// So they are bundled, and only they are: every other dependency in the widget
-// stack — jquery, backbone, d3-color, d3-format, nouislider,
-// base64-js, the rest of @lumino — is ordinary CommonJS and stays an ordinary
-// dependency, resolved from node_modules at runtime. That keeps the artifact to
-// about 700 KB.
+// Those modules and the base64-js codec used by base-manager are bundled.
+// The other CommonJS dependencies — jquery, backbone, d3-color, d3-format,
+// nouislider and the rest of @lumino — are resolved from node_modules.
 // sanitize-html shares the separate browser-targeted bundle built by
 // build-sanitizer.js so PostCSS does not load its Node-only source-map probe.
 //
@@ -63,7 +61,6 @@ const EXTERNAL = [
   "@lumino/signaling",
   "@lumino/virtualdom",
   "backbone",
-  "base64-js",
   "d3-color",
   "d3-format",
   "jquery",
