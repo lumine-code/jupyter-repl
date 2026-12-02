@@ -28,7 +28,7 @@ describe("the shared result pipeline", () => {
     };
     session = require("./helpers/session").wrapSession(kernel);
     // Dock opening is independent of delivery; this spec owns no dock item.
-    spyOn(lumine.workspace, "open").and.returnValue(Promise.resolve(null));
+    spyOn(lumine.workspace, "showDockItem");
   });
 
   afterEach(() => {
@@ -118,6 +118,26 @@ describe("the shared result pipeline", () => {
       if (completion) expect((await completion).success).toBe(false);
     });
   }
+
+  it("uses inline output when the retained output area is hidden", () => {
+    const pane = require("../lib/main").getOutputPane();
+    const dock = lumine.workspace.getRightDock();
+    dock.getActivePane().addItem(pane);
+    dock.hide();
+    lumine.config.set("jupyter-repl.outputAreaDefault", false);
+
+    try {
+      result.createResult(
+        { editor, markers, kernel },
+        { code: "value()", row: 0, cellType: "code" },
+      );
+      expect(kernel.setLastOutputStore).not.toHaveBeenCalledWith(kernel.outputStore);
+      expect(lumine.workspace.showDockItem).not.toHaveBeenCalled();
+      expect(dock.getPaneItems()).toContain(pane);
+    } finally {
+      pane.destroy();
+    }
+  });
 
   it("retains duration when both terminal messages arrive before execute returns", async () => {
     let now = 100;

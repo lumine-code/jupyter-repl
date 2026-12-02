@@ -8,9 +8,8 @@ let OutputPane = require("../lib/panes/output-area");
 
 const DESERIALIZER = "jupyter-repl/OutputPane";
 
-// The output dock's presence is itself the output-mode switch. Restoring it
-// must therefore produce the same singleton that the opener and toggle see,
-// while kernel output remains runtime-only.
+// The visible output area is the output-mode switch, and hiding it retains the
+// singleton. Kernel output remains runtime-only.
 describe("restoring the Output Area pane", () => {
   let loadedPackage = null;
 
@@ -79,15 +78,20 @@ describe("restoring the Output Area pane", () => {
     expect(main.deserializeOutputPane()).toBe(restored);
   });
 
-  it("lets the output-mode toggle close a restored item and then creates a new one", () => {
+  it("toggles the same restored item without destroying it", () => {
     const restored = main.deserializeOutputPane();
-    const pane = lumine.workspace.getRightDock().getActivePane();
-    pane.addItem(restored);
+    const dock = lumine.workspace.getRightDock();
+    dock.getActivePane().addItem(restored);
 
     commands.toggleOutputMode();
+    expect(dock.isContentVisible()).toBeTrue();
+    expect(dock.getActivePaneItem()).toBe(restored);
 
-    expect(pane.getItems()).not.toContain(restored);
-    expect(main.deserializeOutputPane()).not.toBe(restored);
+    commands.toggleOutputMode();
+    expect(dock.isContentVisible()).toBeFalse();
+    expect(dock.getPaneItems()).toContain(restored);
+    expect(main.deserializeOutputPane()).toBe(restored);
+    expect(restored.destroyed).toBeFalse();
   });
 
   it("routes a real result into the output store selected by the restored pane", async () => {
@@ -108,7 +112,7 @@ describe("restoring the Output Area pane", () => {
 
     try {
       restored = main.deserializeOutputPane();
-      lumine.workspace.getRightDock().getActivePane().addItem(restored);
+      lumine.workspace.showDockItem(restored);
       main.activate();
 
       editor = await lumine.workspace.open();

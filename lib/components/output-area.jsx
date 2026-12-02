@@ -1,9 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable } = require("lumine");
-const Anser = require("anser");
-const History = require("./result-view/history");
-const ScrollList = require("./result-view/list");
 const { OUTPUT_AREA_URI } = require("../utils");
 const { renderEmptyMessage } = require("./empty-message");
 const { getOutputPlainText } = require("../output-utils");
@@ -35,7 +32,12 @@ class OutputArea {
   // reports a different one.
   watchCurrentKernel() {
     this.outputSubscription?.dispose();
-    const outputStore = this.kernel?.outputStore;
+    const kernel = this.kernel;
+    if (this.previousKernel && !kernel && !lumine.config.get("jupyter-repl.outputAreaDock")) {
+      lumine.workspace.hide(OUTPUT_AREA_URI);
+    }
+    this.previousKernel = kernel;
+    const outputStore = kernel?.outputStore;
     this.outputSubscription = outputStore ? outputStore.onDidUpdate(() => etch.update(this)) : null;
     etch.update(this);
   }
@@ -63,7 +65,7 @@ class OutputArea {
     const copyOutput = output && this.getOutputText(output);
 
     if (copyOutput) {
-      lumine.clipboard.write(Anser.ansiToText(copyOutput));
+      lumine.clipboard.write(require("anser").ansiToText(copyOutput));
       lumine.notifications.addSuccess("Copied to clipboard");
     } else {
       lumine.notifications.addWarning("Nothing to copy");
@@ -102,23 +104,17 @@ class OutputArea {
   }
 
   render() {
-    const kernel = this.kernel;
-
-    if (!kernel) {
-      // Without the dock setting the view closes itself rather than sitting
-      // there empty; the hide is deferred so it does not run inside a render.
-      if (!lumine.config.get("jupyter-repl.outputAreaDock")) {
-        etch.getScheduler().updateDocument(() => lumine.workspace.hide(OUTPUT_AREA_URI));
-      }
+    const outputStore = this.kernel?.outputStore;
+    if (!outputStore?.outputs.length) {
       return <div className="sidebar output-area">{renderEmptyMessage()}</div>;
     }
 
-    const outputStore = kernel.outputStore;
-    const hasOutputs = outputStore.outputs.length > 0;
+    const History = require("./result-view/history");
+    const ScrollList = require("./result-view/list");
 
     return (
       <div className="sidebar output-area">
-        {hasOutputs ? this.renderToolbar(outputStore) : renderEmptyMessage()}
+        {this.renderToolbar(outputStore)}
         {this.showHistory ? (
           <History store={outputStore} observeStore={false} />
         ) : (
