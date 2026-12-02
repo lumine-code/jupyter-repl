@@ -44,6 +44,98 @@ describe("the shared result pipeline", () => {
     }
   });
 
+  it("shows loading for an empty dock until all pending runs finish or cancel", async () => {
+    const etch = require("@lumine-code/etch");
+    const OutputArea = require("../lib/components/output-area");
+    const component = new OutputArea({
+      store: {
+        kernel,
+        onDidChangeCurrentKernel: () => ({ dispose() {} }),
+      },
+    });
+    const pendingStatus = () => component.element.querySelector(".dock-loading[role=status]");
+    const controller = new AbortController();
+    try {
+      expect(component.element.textContent).toBe("No output to display");
+      const first = result.createKernelResultAsync(kernel, "first()", null, {
+        signal: controller.signal,
+      });
+      const second = result.createKernelResultAsync(kernel, "second()");
+      etch.updateSync(component);
+      expect(pendingStatus().textContent).toBe("Waiting for output…");
+
+      controller.abort();
+      expect((await first).status).toBe("cancelled");
+      etch.updateSync(component);
+      expect(pendingStatus()).toBeTruthy();
+
+      kernel.receive({ data: "ok", stream: "status" });
+      kernel.receive({ output_type: "status", execution_state: "idle" });
+      expect((await second).status).toBe("ok");
+      etch.updateSync(component);
+      expect(pendingStatus()).toBeNull();
+      expect(component.element.textContent).toBe("No output to display");
+    } finally {
+      component.destroy();
+    }
+  });
+
+  it("shows the first output before a run settles and keeps that output during the next run", async () => {
+    const etch = require("@lumine-code/etch");
+    const OutputArea = require("../lib/components/output-area");
+    const component = new OutputArea({
+      store: {
+        kernel,
+        onDidChangeCurrentKernel: () => ({ dispose() {} }),
+      },
+    });
+    const controller = new AbortController();
+    try {
+      const first = result.createKernelResultAsync(kernel, "first()", null, {
+        signal: controller.signal,
+      });
+      await Promise.resolve();
+      kernel.receive({ output_type: "stream", name: "stdout", text: "Result already here" });
+      etch.updateSync(component);
+      expect(component.element.textContent).toContain("Result already here");
+      expect(component.element.querySelector(".dock-loading")).toBeNull();
+      controller.abort();
+      await first;
+
+      const closing = new AbortController();
+      const next = result.createKernelResultAsync(kernel, "next()", null, {
+        signal: closing.signal,
+      });
+      etch.updateSync(component);
+      expect(component.element.textContent).toContain("Result already here");
+      expect(component.element.querySelector(".dock-loading")).toBeNull();
+      closing.abort();
+      await next;
+    } finally {
+      component.destroy();
+    }
+  });
+
+  it("does not enter a pending state for blank code, Markdown, or a request that throws", async () => {
+    const context = { editor, markers, kernel };
+    for (const [code, cellType] of [
+      [" ", "code"],
+      ["# Heading", "markdown"],
+    ]) {
+      expect((await result.createResultAsync(context, { code, cellType, row: 0 })).status).toBe(
+        "ok",
+      );
+      expect(kernel.outputStore.hasPendingRuns).toBeFalse();
+    }
+    expect(kernel.execute).not.toHaveBeenCalled();
+
+    spyOn(session, "request").and.throwError("request failed");
+    await expectAsync(
+      result.createResultAsync(context, { code: "value()", cellType: "code", row: 0 }),
+    ).toBeRejectedWithError("request failed");
+    expect(kernel.outputStore.hasPendingRuns).toBeFalse();
+  });
+
   for (const method of ["createResult", "createResultAsync"]) {
     it(`${method} reads retained dock output from the inline status bubble`, async () => {
       const completion = result[method](
@@ -164,6 +256,7 @@ describe("the shared result pipeline", () => {
     expect(() => result.createResult(context, block)).not.toThrow();
     const outcome = await result.createResultAsync(context, block);
     expect(outcome.success).toBe(false);
+    expect(kernel.outputStore.hasPendingRuns).toBeFalse();
     expect(
       kernel.outputStore.outputs.some(
         (output) => output.output_type === "error" && output.evalue === "send failed",

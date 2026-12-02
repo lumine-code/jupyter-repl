@@ -5,6 +5,12 @@ const { OUTPUT_AREA_URI } = require("../utils");
 const { renderEmptyMessage } = require("./empty-message");
 const { getOutputPlainText } = require("../output-utils");
 
+class OutputLoading {
+  element = lumine.views.createDockLoadingView({ icon: "code", message: "Waiting for output…" });
+
+  update() {}
+}
+
 /**
  * The dock view of the current kernel's output, either as a scrubbable history
  * or as one continuous list.
@@ -106,7 +112,11 @@ class OutputArea {
   render() {
     const outputStore = this.kernel?.outputStore;
     if (!outputStore?.outputs.length) {
-      return <div className="sidebar output-area">{renderEmptyMessage()}</div>;
+      return (
+        <div className="sidebar output-area">
+          {outputStore?.hasPendingRuns ? <OutputLoading /> : renderEmptyMessage()}
+        </div>
+      );
     }
 
     const History = require("./result-view/history");

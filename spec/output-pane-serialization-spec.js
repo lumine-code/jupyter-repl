@@ -124,6 +124,7 @@ describe("restoring the Output Area pane", () => {
       const globalOutputStore = {
         setLastCode: jasmine.createSpy("setLastCode"),
         startNewRun: jasmine.createSpy("startNewRun"),
+        trackPendingRun: jasmine.createSpy("trackPendingRun"),
         appendOutput: jasmine.createSpy("appendOutput"),
       };
       const kernel = {
