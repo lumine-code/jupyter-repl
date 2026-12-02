@@ -368,7 +368,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@jupyter-widgets/base-manager": "^1.0.13",
-    "@lumine-code/event-kit": "github:lumine-code/event-kit#46741d05aecac45e43c2a4c8ffadbdffc9f2dbe7",
+    "@lumine-code/event-kit": "github:lumine-code/event-kit#893eabbae96c20496722e9c0abd5fc8285d7c72a",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
