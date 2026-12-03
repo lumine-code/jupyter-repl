@@ -182,9 +182,13 @@ jobs:
           cp ../jupyter-repl/spec/typed-source-spec.js ../jupyter-repl-original/spec/
           # Preserve the frozen suite's cases while making isolated renderer
           # and pane fixtures use core's scheduler, item, dock and view contracts.
-          for specification in adapter-provider-lifecycle-spec.js anywidget-spec.js output-pane-serialization-spec.js pane-teardown-spec.js; do
+          for specification in adapter-provider-lifecycle-spec.js anywidget-spec.js pane-teardown-spec.js; do
             cp "../jupyter-repl/spec/$specification" ../jupyter-repl-original/spec/
           done
+          # Keep the dock-compatible fixture from before retaining hidden Output Area items.
+          pane_fixture_revision=370753709d438843f45afef41675d057e9251b1c
+          git -C ../jupyter-repl fetch --no-tags --depth=1 origin "$pane_fixture_revision"
+          git -C ../jupyter-repl show "$pane_fixture_revision:spec/output-pane-serialization-spec.js" > ../jupyter-repl-original/spec/output-pane-serialization-spec.js
           node ../jupyter-repl/script/prepare-original-view-fixture.js ../jupyter-repl-original
           # The control keeps its original implementation and full suite. Only
           # translate its known navigation option to the current editor API.
