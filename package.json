@@ -353,7 +353,7 @@
     "@jupyter-widgets/base": "^6.0.12",
     "@jupyter-widgets/controls": "^5.0.13",
     "@jupyterlab/services": "^7.6.6",
-    "@lumine-code/etch": "github:lumine-code/etch#373190ea81b43e2822a448d23ec9cf48ecb0368f",
+    "@lumine-code/etch": "github:lumine-code/etch#912a7e8a8fb09c47f1cd57f62b0e27268f89c9c6",
     "@mathjax/src": "^4.1.3",
     "anser": "^2.3.5",
     "cross-spawn": "^7.1.2",
@@ -368,7 +368,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@jupyter-widgets/base-manager": "^1.0.13",
-    "@lumine-code/event-kit": "github:lumine-code/event-kit#519a9b078a73b0bc35cd129d87f8ec3364360a21",
+    "@lumine-code/event-kit": "github:lumine-code/event-kit#fb22920bf0d2b8b8e48b9a6d528e198a1c643614",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
