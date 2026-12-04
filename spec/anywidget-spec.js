@@ -78,7 +78,7 @@ describe("isolated anywidget", () => {
   });
 
   afterEach(async () => {
-    const frame = view?.frame;
+    const frame = (view ?? component?.view)?.frame;
     component?.destroy();
     component = null;
     view?.remove();
@@ -266,7 +266,21 @@ describe("isolated anywidget", () => {
     const { WidgetView } = require("../lib/components/result-view/widget");
     component = new WidgetView({ modelId: model.model_id, manager });
     document.body.appendChild(component.element);
-    await waitFor(() => sent.some((message) => message.data.content?.phase === "render"));
+    // The output component schedules the host mount before the iframe can
+    // connect. Allow the iframe's own startup deadline to report real errors.
+    await globalThis.conditionPromise(
+      () => {
+        const error = component.element.querySelector(".output-widget-error");
+        if (error) throw new Error(error.textContent);
+        const mountedFrame = component.view?.frame;
+        return (
+          mountedFrame?.refs.frame?.isConnected &&
+          sent.some((message) => message.data.content?.phase === "render")
+        );
+      },
+      "the mounted output component's isolated widget to render",
+      20000,
+    );
     view = component.view;
     const frame = view.frame;
     const iframe = frame.refs.frame;
@@ -289,5 +303,5 @@ describe("isolated anywidget", () => {
     expect(frame.port).toBe(null);
     expect(view.el.isConnected).toBe(false);
     expect(view._models.size).toBe(0);
-  });
+  }, 25000);
 });
