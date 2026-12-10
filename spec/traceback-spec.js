@@ -95,7 +95,13 @@ describe("traceback navigation", () => {
     const suggestion = getSuggestionForElement(location);
     expect(suggestion.element).toBe(location);
     await suggestion.callback();
-    expect(open).toHaveBeenCalledWith(__filename, { initialLine: 3, initialColumn: 0 });
+    expect(open).toHaveBeenCalledTimes(1);
+    const [filename, options] = open.calls.mostRecent().args;
+    expect(filename).toBe(__filename);
+    expect(options.pane).toBe(lumine.workspace.resolveCommandContext(location).documentPane);
+    expect(options.searchAllPanes).toBe("window");
+    expect(options.initialLine).toBe(3);
+    expect(options.initialColumn).toBe(0);
   });
 
   it("leaves unsupported kernel tracebacks and missing or remote paths readable", () => {

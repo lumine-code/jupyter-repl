@@ -11,7 +11,7 @@ function tracebackText(output) {
   return Array.isArray(output?.traceback) ? output.traceback.join("\n") : "";
 }
 
-function fileLink(frame, kernel) {
+function fileLink(frame, kernel, target) {
   const filename = frame.filename;
   // Kernels may return remote paths, pseudo-files, or URLs. A local absolute
   // regular file is the only default navigation target.
@@ -30,18 +30,37 @@ function fileLink(frame, kernel) {
   return {
     title: "Open file at this traceback location",
     async open() {
-      const editor = await lumine.workspace.open(filename, {
-        initialLine: frame.line - 1,
-        initialColumn: frame.column || 0,
-      });
-      if (frame.endColumn != null && editor?.setSelectedBufferRange) {
-        editor.setSelectedBufferRange(
-          [
-            [frame.line - 1, frame.column || 0],
-            [frame.line - 1, frame.endColumn],
-          ],
-          { mode: "zone" },
-        );
+      if (!target?.isCurrent()) return;
+      const workspace = lumine.workspace;
+      const window = workspace.getWindowForElement(target.element);
+      if (!window) return;
+      const { documentPane: pane } = workspace.resolveCommandContext(target.element);
+      if (pane?.getContainer()?.getWindow() !== window) return;
+      const activation = workspace.capturePaneActivation(
+        window.getEditorContainer().getActivePane(),
+      );
+      try {
+        const editor = await workspace.open(filename, {
+          pane,
+          searchAllPanes: "window",
+          activation: {
+            ...activation,
+            isCurrent: () => target.isCurrent() && activation.isCurrent(),
+          },
+          initialLine: frame.line - 1,
+          initialColumn: frame.column || 0,
+        });
+        if (target.isCurrent() && frame.endColumn != null && editor?.setSelectedBufferRange) {
+          editor.setSelectedBufferRange(
+            [
+              [frame.line - 1, frame.column || 0],
+              [frame.line - 1, frame.endColumn],
+            ],
+            { mode: "zone" },
+          );
+        }
+      } finally {
+        activation.dispose();
       }
     },
   };
@@ -102,9 +121,9 @@ class Traceback {
     );
   }
 
-  resolveLocation(location) {
+  resolveLocation(location, target) {
     const resolve = this.props.resolveTracebackFrame || resolverForOutput(this.props.output);
-    return resolve?.(location) || fileLink(location, this.props.kernel);
+    return resolve?.(location) || fileLink(location, this.props.kernel, target);
   }
 
   registerLocations() {
@@ -120,9 +139,11 @@ class Traceback {
         this.element.contains(element) &&
         element.textContent === label;
       this.registrations.push(
-        registerTarget(element, () => (isCurrent() ? this.resolveLocation(location) : null), {
-          isCurrent,
-        }),
+        registerTarget(
+          element,
+          () => (isCurrent() ? this.resolveLocation(location, { element, isCurrent }) : null),
+          { isCurrent },
+        ),
       );
     }
   }

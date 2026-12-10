@@ -67,6 +67,7 @@ describe("traceback navigation through the published hyperclick provider", () =>
     for (const item of dockItems || []) await lumine.workspace.paneForItem(item)?.destroyItem(item);
     for (const element of elements || []) element.remove();
     for (const editor of editors || []) editor.destroy();
+    await lumine.workspace.discardEditorWindows();
     for (const pkg of [jupyterPackage, hyperclickPackage]) {
       if (pkg && lumine.packages.isPackageActive(pkg.name))
         await lumine.packages.deactivatePackage(pkg.name);
@@ -184,9 +185,110 @@ describe("traceback navigation through the published hyperclick provider", () =>
       expect(down.defaultPrevented).toBe(true);
       expect(click.defaultPrevented).toBe(true);
       expect(open).toHaveBeenCalledTimes(1);
-      expect(open).toHaveBeenCalledWith(__filename, { initialLine: 3, initialColumn: 0 });
+      const [filename, options] = open.calls.mostRecent().args;
+      expect(filename).toBe(__filename);
+      expect(options.pane).toBe(lumine.workspace.resolveCommandContext(span).documentPane);
+      expect(options.searchAllPanes).toBe("window");
+      expect(options.initialLine).toBe(3);
+      expect(options.initialColumn).toBe(0);
     });
   }
+
+  function syntaxErrorOutput() {
+    return {
+      output: {
+        output_type: "error",
+        ename: "SyntaxError",
+        traceback: [
+          `  File "${__filename}", line 3, in fixture`,
+          "    abcdef",
+          "     ^^^",
+          "SyntaxError: invalid syntax",
+        ],
+      },
+    };
+  }
+
+  function followTraceback(view) {
+    const span = view.element.querySelector(".traceback-location");
+    const suggestion = jupyterPackage.mainModule.provideHyperclick().getSuggestionForElement(span);
+    return suggestion.callback();
+  }
+
+  it("reuses the clicked traceback window's source and selects the syntax-error range", async () => {
+    const workspace = lumine.workspace;
+    const { editor, view } = await inline(syntaxErrorOutput());
+    const auxiliary = await workspace.openEditorWindow({ show: false });
+    const anchor = auxiliary.getEditorContainer().getActivePane();
+    await workspace.movePaneItem(editor, { targetPane: anchor });
+    const sibling = anchor.splitRight({ activate: false });
+    const mainPane = workspace.getMainWindow().getEditorContainer().getActivePane();
+    const mainTarget = await workspace.open(__filename, { pane: mainPane });
+    const localTarget = await workspace.open(__filename, { pane: sibling });
+    editors.push(mainTarget, localTarget);
+    expect(mainTarget).not.toBe(localTarget);
+    mainTarget.setCursorBufferPosition([0, 0]);
+    localTarget.setCursorBufferPosition([0, 0]);
+    anchor.activate();
+
+    await followTraceback(view);
+
+    expect(auxiliary.getEditorContainer().getActivePane()).toBe(sibling);
+    expect(localTarget.getSelectedBufferRange().serialize()).toEqual([
+      [2, 1],
+      [2, 4],
+    ]);
+    expect(mainTarget.getSelectedBufferRange().serialize()).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it("does not present a late fallback traceback result after a different pane takes over", async () => {
+    const workspace = lumine.workspace;
+    const { editor, view } = await inline(syntaxErrorOutput());
+    const origin = workspace.paneForItem(editor);
+    const other = origin.splitRight({ activate: false });
+    const preview = workspace.buildTextEditor();
+    const target = workspace.buildTextEditor();
+    editors.push(preview, target);
+    origin.addItem(preview);
+    origin.setPendingItem(preview);
+    target.setText("zero\none\nabcdef\nlast");
+    target.setCursorBufferPosition([0, 0]);
+    const select = spyOn(target, "setSelectedBufferRange");
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    services.push(
+      workspace.addPathOpener({
+        id: "repl-test-held-traceback",
+        label: "Held traceback fixture",
+        canOpen: (file) => file === __filename,
+        handlesItem: (item) => item === target,
+        async open() {
+          started.resolve();
+          await release.promise;
+          return target;
+        },
+      }),
+    );
+
+    const following = followTraceback(view);
+    try {
+      expect(
+        await Promise.race([started.promise.then(() => true), following.then(() => false)]),
+      ).toBe(true);
+      other.activate();
+    } finally {
+      release.resolve();
+      await following;
+    }
+
+    await waitFor(() => target.isDestroyed(), "disposal of the late traceback editor");
+    expect(workspace.getActivePane()).toBe(other);
+    expect(origin.getPendingItem()).toBe(preview);
+    expect(select).not.toHaveBeenCalled();
+  });
 
   it("drops the active affordance when identical text reuses a traceback span for a new destination", async () => {
     const first = jasmine.createSpy("first source");
