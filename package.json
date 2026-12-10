@@ -111,6 +111,11 @@
     }
   },
   "consumedServices": {
+    "autocomplete.suggestion-list": {
+      "versions": {
+        "^1.0.0": "consumeSuggestionList"
+      }
+    },
     "launcher": {
       "versions": {
         "^1.0.0": "consumeLauncher"

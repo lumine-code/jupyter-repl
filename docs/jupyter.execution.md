@@ -135,7 +135,7 @@ A block's `row` is the original buffer row anchoring its inline result, usually 
 
 `moveDown` operates on the captured editor or notebook after its source has been captured, before the kernel replies. `restart` and `clear` apply to the same explicit context and execute before the captured work. A recalculation starts its batch in the generation made ready by its restart. Further changes to that generation stop the remaining work, and the captured editor, notebook and cursor still determine what to run.
 
-The runtime cancels the editor's current completion session when accepting work. A caller that cancelled completion before asynchronous source preparation can set `autocompleteCancelled: true`, preserving a newer completion session opened while preparation was pending.
+The runtime cancels the requested editor's completion session through `autocomplete.suggestion-list` when accepting work. For a notebook request, it uses the supplied `editor`, the editor of a single supplied target, or the requested adapter's current editor, in that order. A caller that cancelled completion before asynchronous source preparation can set `autocompleteCancelled: true`, preserving a newer completion session opened while preparation was pending.
 
 Saved-output import and Markdown-to-output conversion belong to [`jupyter.output`](jupyter.output.md), separately from execution.
 

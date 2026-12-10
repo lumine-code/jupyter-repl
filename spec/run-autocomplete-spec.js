@@ -1,8 +1,18 @@
 const path = require("node:path");
-const { Disposable, Emitter } = require("lumine");
+const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
 describe("Run autocomplete cancellation boundary", () => {
-  let main, store, integration, editor, commands, events, calls, executions;
+  let main, store, integration, editor, events, calls, executions, subscriptions, provider;
+  let cancel;
+
+  function provideSuggestionList(cancel) {
+    const edge = lumine.packages.serviceHub.provide("autocomplete.suggestion-list", "1.0.0", {
+      activate() {},
+      cancel,
+    });
+    subscriptions.add(edge);
+    return edge;
+  }
 
   beforeEach(async () => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
@@ -20,18 +30,15 @@ describe("Run autocomplete cancellation boundary", () => {
     events = new Emitter();
     calls = [];
     executions = [];
-    commands = lumine.commands.add(editor.element, {
-      "autocomplete:cancel": (event) => {
-        event.stopPropagation();
-        calls.push("cancel");
-      },
-    });
+    subscriptions = new CompositeDisposable();
+    cancel = jasmine.createSpy("cancel suggestions").and.callFake(() => calls.push("cancel"));
+    provider = provideSuggestionList(cancel);
   });
 
   afterEach(async () => {
     for (const execution of executions) execution.dispose();
-    commands.dispose();
     integration.disposeAdapterIntegration();
+    subscriptions.dispose();
     events.emit("destroy");
     events.dispose();
     await lumine.packages.deactivatePackage("jupyter-repl");
@@ -86,14 +93,18 @@ describe("Run autocomplete cancellation boundary", () => {
     };
   }
 
-  function notebookCommands(current) {
-    const manager = waitingManager();
-    const resolvers = [
+  function resolversFor(current) {
+    return [
       {
         getActiveAdapter: () => current,
         getAdapterForItem: (item) => (item === current.getPaneItem() ? current : null),
       },
     ];
+  }
+
+  function notebookCommands(current) {
+    const manager = waitingManager();
+    const resolvers = resolversFor(current);
     const service = execution(manager, resolvers);
     integration.activateAdapterIntegration();
     return require("../lib/run-commands").createRunCommands({
@@ -130,6 +141,7 @@ describe("Run autocomplete cancellation boundary", () => {
     try {
       const pending = main.run(false, { target: editor.element });
       expect(calls[0]).toBe("cancel");
+      expect(cancel).toHaveBeenCalledOnceWith(editor);
       for (let pass = 0; pass < 10 && !finishPreparation; pass++) await Promise.resolve();
       expect(calls.indexOf("cancel")).toBeLessThan(calls.indexOf("prepare"));
       const cancellations = calls.filter((item) => item === "cancel").length;
@@ -153,6 +165,62 @@ describe("Run autocomplete cancellation boundary", () => {
     expect(receipt.accepted).toBe(true);
     expect(calls[0]).toBe("cancel");
     expect(calls.indexOf("cancel")).toBeLessThan(calls.indexOf("move"));
+  });
+
+  it("dismisses the requested embedded target before restarting through a replacement provider", async () => {
+    const current = adapter();
+    const embedded = lumine.workspace.buildTextEditor();
+    const registration = lumine.textEditors.add(embedded, { role: "fragment" });
+    const replacement = jasmine
+      .createSpy("replacement cancel")
+      .and.callFake(() => calls.push("cancel"));
+    provideSuggestionList(replacement);
+    provider.dispose();
+    let finishRestart;
+    store.kernelMapping.set(current.getPath(), {
+      restart() {
+        calls.push("restart");
+        return new Promise((resolve) => {
+          finishRestart = resolve;
+        });
+      },
+    });
+    integration.activateAdapterIntegration();
+    const service = execution({}, resolversFor(current));
+    try {
+      const receipt = await service.execute({
+        item: current.getPaneItem(),
+        targets: [{ ...current.target, editor: embedded }],
+        restart: true,
+      });
+      expect(receipt.accepted).toBe(true);
+      expect(calls).toEqual(["cancel", "restart"]);
+      expect(replacement).toHaveBeenCalledOnceWith(embedded);
+      expect(cancel).not.toHaveBeenCalled();
+      finishRestart(false);
+      expect((await receipt.done).status).toBe("unavailable");
+    } finally {
+      registration.dispose();
+      embedded.destroy();
+    }
+  });
+
+  it("runs source after the suggestion-list provider is withdrawn", async () => {
+    provider.dispose();
+    const rendered = spyOn(require("../lib/result"), "createResultAsync").and.resolveTo({
+      status: "ok",
+      success: true,
+    });
+    store.kernelMapping.set(store.filePath, new Map([[store.grammar.name, {}]]));
+    const service = execution({});
+    const receipt = await service.execute({
+      editor,
+      blocks: [{ code: "a1", row: 0, cellType: "code" }],
+    });
+    expect(receipt.accepted).toBe(true);
+    expect((await receipt.done).status).toBe("ok");
+    expect(rendered).toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it("cancels an empty notebook invocation before any kernel selection", async () => {

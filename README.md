@@ -101,6 +101,7 @@ Rendered in the editor under Settings, and readable here:
 - [`jupyter.kernel`](docs/jupyter.kernel.md): provided to let other packages execute code, request completions and introspection, and follow kernel state.
 - [`jupyter.output`](docs/jupyter.output.md): provided to let other packages render Jupyter output bundles with this package's renderers.
 - `autocomplete.provider`: provided to feed kernel-backed completions to autocomplete consumers while a kernel is active for the editor.
+- `autocomplete.suggestion-list` is consumed to dismiss the invoking editor's suggestions before code runs.
 - `hyperclick.provider`: provided to follow Python symbols to the source known by their running kernel.
 - `ipython.source`: consumed to restrict runtime navigation in mixed IPython documents to their Python regions.
 - [`jupyter.execution`](docs/jupyter.execution.md): provided to run pre-computed code blocks through this package's kernels and result bubbles.
