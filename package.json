@@ -111,6 +111,11 @@
     }
   },
   "consumedServices": {
+    "launcher": {
+      "versions": {
+        "^1.0.0": "consumeLauncher"
+      }
+    },
     "ipython.source": {
       "versions": {
         "^1.0.0": "consumeIPythonSource"

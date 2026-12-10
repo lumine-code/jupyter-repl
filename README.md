@@ -108,6 +108,7 @@ Rendered in the editor under Settings, and readable here:
 - `jupyter.notebook`: consumed to resolve live notebooks by stable ID and capture their current source revision for MCP execution.
 - [`jupyter.adapter`](docs/jupyter.adapter.md): consumed to run cells of external pane items, such as jupyter-view notebooks, through the normal run commands.
 - `jupyter.cells`: consumed to read cell boundaries and markdown-cell metadata where the run paths meet `# %%` markers.
+- `launcher`: consumed to choose how and where to open a bundled example.
 - `status-bar`: consumed to display the kernel of the active editor and its execution state.
 - `terminal`: consumed to run the Jupyter console in an embedded terminal pane.
 - `terminal-spawn`: consumed to run the Jupyter console in a system terminal.

@@ -6,7 +6,13 @@ const PACKAGE_PATH = path.join(__dirname, "..");
 const EXAMPLES_DIRECTORY = path.join(PACKAGE_PATH, "examples");
 
 describe("jupyter-repl example picker", () => {
-  let ExampleList, pickers;
+  let ExampleList, pickers, launcherProviders;
+
+  function provideLauncher(open) {
+    const edge = lumine.packages.serviceHub.provide("launcher", "1.0.0", { open });
+    launcherProviders.push(edge);
+    return edge;
+  }
 
   beforeEach(async () => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
@@ -16,6 +22,7 @@ describe("jupyter-repl example picker", () => {
     await lumine.packages.activatePackage(PACKAGE_PATH);
     ExampleList = require("../lib/example-list");
     pickers = [];
+    launcherProviders = [];
     const show = ExampleList.prototype.show;
     spyOn(ExampleList.prototype, "show").and.callFake(function () {
       if (!pickers.includes(this)) pickers.push(this);
@@ -25,6 +32,7 @@ describe("jupyter-repl example picker", () => {
 
   afterEach(async () => {
     await lumine.packages.deactivatePackage("jupyter-repl");
+    for (const edge of launcherProviders) edge.dispose();
     for (const picker of pickers) picker.destroy();
     await lumine.workspace.discardEditorWindows();
   });
@@ -217,18 +225,87 @@ describe("jupyter-repl example picker", () => {
     }
   });
 
-  it("passes the example path and captured pane to Launcher", async () => {
-    const picker = new ExampleList();
-    await picker.show();
+  it("opens Launcher with the selected example and the initiating window's captured pane", async () => {
+    const open = jasmine.createSpy("Launcher open").and.resolveTo();
+    provideLauncher(open);
+    const window = await lumine.workspace.openEditorWindow({ show: false });
+    const pane = window.getEditorContainer().getActivePane();
+    await lumine.commands.dispatch(window.getElement(), "jupyter-repl:show-examples");
+    const picker = pickers[0];
     const item = picker.selectList.getSelectedItem();
-    const dispatch = spyOn(lumine.commands, "dispatch").and.resolveTo(true);
+    pane.splitRight().activate();
 
+    await picker.selectList.runAction("jupyter-repl:open-example-with");
+
+    expect(open).toHaveBeenCalledOnceWith({ path: item.filePath, pane });
+    expect(picker.selectListHost.isVisible()).toBe(false);
+  });
+
+  it("keeps the picker open and reports a missing launcher service", async () => {
+    const request = spyOn(lumine.packages, "requestService").and.callThrough();
+    await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
+    const picker = pickers[0];
+
+    await expectAsync(
+      picker.selectList.runAction("jupyter-repl:open-example-with"),
+    ).toBeRejectedWithError("The Launcher package is not available.");
+
+    expect(request).not.toHaveBeenCalled();
+    expect(picker.selectListHost.isVisible()).toBe(true);
+    expect(picker.selectList.getStatus()).toEqual({
+      type: "error",
+      message: "The Launcher package is not available.",
+    });
+  });
+
+  it("uses the current launcher provider in an already open picker", async () => {
+    await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
+    const picker = pickers[0];
+    picker.selectList.setKeepOpen(true);
+    const item = picker.selectList.getSelectedItem();
+    const options = { path: item.filePath, pane: picker.openingPane };
+    const originalOpen = jasmine.createSpy("original Launcher open").and.resolveTo();
+    const replacementOpen = jasmine.createSpy("replacement Launcher open").and.resolveTo();
+    const original = provideLauncher(originalOpen);
+    const replacement = provideLauncher(replacementOpen);
+
+    await picker.selectList.runAction("jupyter-repl:open-example-with");
+    expect(replacementOpen).toHaveBeenCalledOnceWith(options);
+    expect(originalOpen).not.toHaveBeenCalled();
+
+    replacement.dispose();
+    await picker.selectList.runAction("jupyter-repl:open-example-with");
+    expect(originalOpen).toHaveBeenCalledOnceWith(options);
+
+    const renewed = provideLauncher(replacementOpen);
+    original.dispose();
+    await picker.selectList.runAction("jupyter-repl:open-example-with");
+    expect(picker.selectListHost.isVisible()).toBe(true);
+
+    renewed.dispose();
+    await expectAsync(
+      picker.selectList.runAction("jupyter-repl:open-example-with"),
+    ).toBeRejectedWithError("The Launcher package is not available.");
+    expect(replacementOpen.calls.allArgs()).toEqual([[options], [options]]);
+    expect(originalOpen).toHaveBeenCalledOnceWith(options);
+  });
+
+  it("does not call Launcher after the action signal or examples picker retires", async () => {
+    const open = jasmine.createSpy("Launcher open").and.resolveTo();
+    provideLauncher(open);
+    await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
+    const picker = pickers[0];
+    const item = picker.selectList.getSelectedItem();
+    const controller = new AbortController();
+    controller.abort();
+
+    await expectAsync(
+      picker.openExample(item, "choose-opener", controller.signal),
+    ).toBeRejectedWith(controller.signal.reason);
+    picker.destroy();
     await picker.openExample(item, "choose-opener");
 
-    expect(dispatch).toHaveBeenCalledOnceWith(picker.window.getElement(), "launcher:open", {
-      path: item.filePath,
-      pane: picker.openingPane,
-    });
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("keeps the captured pane when another pane takes focus", async () => {
