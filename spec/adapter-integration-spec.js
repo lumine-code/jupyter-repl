@@ -1017,4 +1017,187 @@ describe("notebook adapter kernel integration", () => {
     expect(kernel.interrupt).toHaveBeenCalled();
     expect(adapter.appendTargetOutput).not.toHaveBeenCalled();
   });
+
+  for (const [signal, method, reason] of [
+    ["interrupt", "interrupt", "interrupted"],
+    ["shutdown", "shutdownAndDestroy", "shutdown"],
+  ]) {
+    it(`cancels only the invoking notebook's adapter executions before ${signal}`, async () => {
+      const firstEditor = makeEditor(47);
+      const secondEditor = makeEditor(48);
+      const first = makeAdapter({
+        path: "first.ipynb",
+        targets: [
+          { id: "first", type: "code", executable: true, source: "slow()", editor: firstEditor },
+          { id: "next", type: "code", executable: true, source: "next()", editor: firstEditor },
+        ],
+      });
+      const second = makeAdapter({
+        path: "second.ipynb",
+        targets: [
+          { id: "second", type: "code", executable: true, source: "slow()", editor: secondEditor },
+        ],
+      });
+      first.adapter.cancelTargetExecution = jasmine.createSpy("cancel first target");
+      second.adapter.cancelTargetExecution = jasmine.createSpy("cancel other notebook target");
+      const kernel = fakeKernel(first.adapter.getMetadata().kernelspec);
+      store.runningKernels = [kernel];
+      store.kernelMapping.set(first.adapter.getPath(), kernel);
+      store.kernelMapping.set(second.adapter.getPath(), kernel);
+      const service = {
+        getAdapterForItem: (item) =>
+          [first, second].find((entry) => entry.paneItem === item)?.adapter,
+        getActiveAdapter: jasmine.createSpy("active adapter").and.returnValue(second.adapter),
+      };
+      const JupyterProvider = require("../lib/plugin-api/jupyter-provider");
+      const provider = new JupyterProvider(null, { getAdapterServices: () => [service] });
+      const requests = new Map();
+      const execute = spyOn(result, "createResultAsync").and.callFake(
+        ({ editor }, request) =>
+          new Promise((resolve) => requests.set(editor, { request, resolve })),
+      );
+      adapterIntegration.runAdapterTargets([service], {}, { scope: "all", adapter: first.adapter });
+      adapterIntegration.runAdapterTargets(
+        [service],
+        {},
+        { scope: "all", adapter: second.adapter },
+      );
+      await flushPromises();
+      const firstRequest = requests.get(firstEditor);
+      const secondRequest = requests.get(secondEditor);
+      kernel[method] = jasmine.createSpy(method).and.callFake(() => {
+        expect(firstRequest.request.signal.aborted).toBe(true);
+        expect(secondRequest.request.signal.aborted).toBe(false);
+      });
+
+      const session = provider.getKernelForItem(first.paneItem);
+      expect(
+        await provider.signalKernelForItem(first.paneItem, {
+          session,
+          generation: session.generation,
+          signal,
+        }),
+      ).toBe(true);
+      firstRequest.resolve({ status: "ok", success: true });
+      secondRequest.resolve({ status: "ok", success: true });
+      await flushPromises();
+
+      const cancellation = first.adapter.cancelTargetExecution.calls;
+      expect(cancellation.count()).toBe(1);
+      const [target, outcome] = cancellation.mostRecent()?.args ?? [];
+      expect(target?.id).toBe("first");
+      expect(outcome?.reason).toBe(reason);
+      expect(outcome?.status).toBe("cancelled");
+      expect(second.adapter.cancelTargetExecution).not.toHaveBeenCalled();
+      expect(service.getActiveAdapter).not.toHaveBeenCalled();
+      expect(kernel[method]).toHaveBeenCalledTimes(1);
+      expect(execute).toHaveBeenCalledTimes(2);
+    });
+  }
+
+  it("refuses a stale generation, dead connection, replacement session, or closed notebook", async () => {
+    const { adapter, paneItem } = makeAdapter();
+    const kernel = fakeKernel(adapter.getMetadata().kernelspec);
+    const replacement = fakeKernel(adapter.getMetadata().kernelspec);
+    kernel.interrupt = jasmine.createSpy("interrupt old session");
+    kernel.restart = jasmine.createSpy("restart old session").and.resolveTo(true);
+    replacement.interrupt = jasmine.createSpy("interrupt replacement session");
+    store.runningKernels = [kernel, replacement];
+    store.kernelMapping.set(adapter.getPath(), kernel);
+    const service = { getAdapterForItem: (item) => (item === paneItem ? adapter : null) };
+    const JupyterProvider = require("../lib/plugin-api/jupyter-provider");
+    const provider = new JupyterProvider(null, { getAdapterServices: () => [service] });
+    const session = provider.getKernelForItem(paneItem);
+    const operation = { session, generation: session.generation, signal: "interrupt" };
+
+    expect(
+      await provider.signalKernelForItem(paneItem, {
+        ...operation,
+        generation: operation.generation - 1,
+      }),
+    ).toBe(false);
+    kernel.transport.lifecycle = "dead";
+    for (const signal of ["interrupt", "restart", "shutdown"])
+      expect(await provider.signalKernelForItem(paneItem, { ...operation, signal })).toBe(false);
+    expect(kernel.restart).not.toHaveBeenCalled();
+    expect(kernel.shutdownAndDestroy).not.toHaveBeenCalled();
+    kernel.transport.lifecycle = "ready";
+    store.kernelMapping.set(adapter.getPath(), replacement);
+    expect(await provider.signalKernelForItem(paneItem, operation)).toBe(false);
+    paneItem.destroyed = true;
+    expect(
+      await provider.signalKernelForItem(paneItem, {
+        ...operation,
+        session: replacement.getPluginWrapper(),
+      }),
+    ).toBe(false);
+    expect(kernel.interrupt).not.toHaveBeenCalled();
+    expect(replacement.interrupt).not.toHaveBeenCalled();
+  });
+
+  it("preserves restart failure and propagates operation errors", async () => {
+    const { adapter, paneItem } = makeAdapter();
+    const kernel = fakeKernel(adapter.getMetadata().kernelspec);
+    kernel.restart = jasmine.createSpy("restart").and.resolveTo(false);
+    store.runningKernels = [kernel];
+    store.kernelMapping.set(adapter.getPath(), kernel);
+    const service = { getAdapterForItem: (item) => (item === paneItem ? adapter : null) };
+    const JupyterProvider = require("../lib/plugin-api/jupyter-provider");
+    const provider = new JupyterProvider(null, { getAdapterServices: () => [service] });
+    const session = provider.getKernelForItem(paneItem);
+    const operation = { session, generation: session.generation, signal: "restart" };
+
+    kernel.transport.canRestart = false;
+    expect(await provider.signalKernelForItem(paneItem, operation)).toBe(false);
+    expect(kernel.restart).not.toHaveBeenCalled();
+    kernel.transport.canRestart = true;
+    expect(await provider.signalKernelForItem(paneItem, operation)).toBe(false);
+    expect(kernel.restart).toHaveBeenCalledTimes(1);
+    kernel.restart.and.rejectWith(new Error("restart failed"));
+    await expectAsync(provider.signalKernelForItem(paneItem, operation)).toBeRejectedWithError(
+      "restart failed",
+    );
+  });
+
+  it("rechecks the binding and registration after publishing the external kernel context", async () => {
+    const { adapter, owner, paneItem } = makeAdapter();
+    const kernel = fakeKernel(adapter.getMetadata().kernelspec);
+    const replacement = fakeKernel(adapter.getMetadata().kernelspec);
+    kernel.interrupt = jasmine.createSpy("interrupt old session");
+    replacement.interrupt = jasmine.createSpy("interrupt replacement session");
+    store.runningKernels = [kernel, replacement];
+    const path = adapter.getPath();
+    store.kernelMapping.set(path, kernel);
+    const service = { getAdapterForItem: (item) => (item === paneItem ? adapter : null) };
+    const JupyterProvider = require("../lib/plugin-api/jupyter-provider");
+    const provider = new JupyterProvider(null, { getAdapterServices: () => [service] });
+    const session = provider.getKernelForItem(paneItem);
+    const operation = { session, generation: session.generation, signal: "interrupt" };
+    const originalSetExternal = store.setExternalKernel.bind(store);
+    let invalidate = () => store.kernelMapping.set(path, replacement);
+    const setExternal = spyOn(store, "setExternalKernel").and.callFake((candidate, context) => {
+      if (candidate === kernel) invalidate();
+      else originalSetExternal(candidate, context);
+    });
+
+    expect(await provider.signalKernelForItem(paneItem, operation)).toBe(false);
+    expect(store.kernelMapping.get(path)).toBe(replacement);
+    store.kernelMapping.set(path, kernel);
+    invalidate = () => {
+      store.runningKernels = [replacement];
+    };
+    expect(await provider.signalKernelForItem(paneItem, operation)).toBe(false);
+    expect(store.kernelMapping.get(path)).toBe(kernel);
+    expect(store.runningKernels.includes(kernel)).toBe(false);
+
+    const publications = setExternal.calls.allArgs();
+    expect(publications.length).toBe(2);
+    for (const [candidate, context] of publications) {
+      expect(candidate).toBe(kernel);
+      expect(context.paneItem).toBe(paneItem);
+      expect(context.owner).toBe(owner);
+    }
+    expect(kernel.interrupt).not.toHaveBeenCalled();
+    expect(replacement.interrupt).not.toHaveBeenCalled();
+  });
 });

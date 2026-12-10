@@ -31,7 +31,13 @@ type KernelState = {
   language: string | null;
   executionState: string | null;
   connectionState: string | null;
-  capabilities: { rename: boolean; disconnect: boolean; localSource: boolean; console: boolean };
+  capabilities: {
+    restart: boolean;
+    rename: boolean;
+    disconnect: boolean;
+    localSource: boolean;
+    console: boolean;
+  };
 };
 
 type SessionProvider = {
@@ -44,6 +50,14 @@ type SessionProvider = {
   getActiveKernel(): Session | null;
   getKernelForEditor(editor: TextEditor): Session | null;
   getKernelForItem(item: object): Session | null;
+  signalKernelForItem(
+    item: object,
+    operation: {
+      session: Session;
+      generation: number;
+      signal: "interrupt" | "restart" | "shutdown";
+    },
+  ): Promise<boolean>;
   getRunningKernels(): Session[];
   getFilesForKernel(session: Session): string[];
   observeActiveKernel(callback: (session: Session | null) => void): Disposable;
@@ -135,7 +149,7 @@ type Session = {
 };
 ```
 
-`peekKernelState` reads already-known bindings and cached kernel metadata. It returns a frozen `{id, language, executionState, connectionState, capabilities: {rename, disconnect, localSource, console}}` snapshot, or `null` when no live kernel is known for that item/editor/window. Use the captured command's `documentItem`, `embeddedEditor` and `window`; the query does not discover adapters, start the runtime, create session wrappers, parse source or add observers. `onDidChangeKernelState` is a passive, non-replaying subscription for changes to kernels, bindings and cached execution/connection state. Consumers can invalidate command availability from this signal without retaining an execution session.
+`peekKernelState` reads already-known bindings and cached kernel metadata. It returns a frozen `KernelState` snapshot, or `null` when no live kernel is known for that item/editor/window. Use the captured command's `documentItem`, `embeddedEditor` and `window`; the query does not discover adapters, start the runtime, create session wrappers, parse source or add observers. `onDidChangeKernelState` is a passive, non-replaying subscription for changes to kernels, bindings and cached execution/connection state. Consumers can derive action availability from the snapshot's connection state and capabilities, and refresh it from this signal without retaining an execution session.
 
 All listed members are required. A session is a stable public handle; it exposes no transport, internal kernel, middleware chain or mutable request registry. Its opaque UUID identity remains readable after destruction. Generation identifies the connection/process lifetime that produced a request or source receipt and changes when that lifetime retires. Compare complete identities; display names and execution counts alone are not identities.
 
@@ -195,6 +209,8 @@ module.exports = {
 ## Behavior
 
 `getActiveKernel()` follows the active center document, including notebook adapters and pane items that declare `getJupyterKernel()`. Those items may also declare `onDidChangeJupyterKernel(callback)`. Explicit editor/item lookup returns that document's session independently of whichever document is active later. A fileless text editor appears as `Unsaved Editor <id>` in the provider's file list. Source parsing, cell selection and focused editor lookup belong to `jupyter.context` and `jupyter.cells`.
+
+`signalKernelForItem(item, { session, generation, signal })` operates on the specified notebook adapter and its current binding. Capture the notebook's session with `getKernelForItem(item)` and pass that session and its generation. A missing or retired adapter, a closed notebook, a changed session or generation, and an unavailable action resolve to `false`. Interrupt and shutdown cancel the notebook owner's adapter executions for that session before signaling the shared process. Restart resolves to the session's restart result. Interrupt resolves to `true` after invoking the interrupt operation, and shutdown resolves to `true` after the session is released. Operation errors reject the promise.
 
 `observeActiveKernel()` immediately reports the current session, then changes; the `onDid...` methods never replay. `onDidChangeKernels()` reports membership and binding changes. `onDidBecomeIdle()` follows work completed by any kernel client, coalesces bursts, and skips refetches produced by queries themselves.
 
