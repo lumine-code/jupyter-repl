@@ -72,6 +72,7 @@ describe("kernel source navigation through hyperclick", () => {
     expect(opened).toBe(latest.filename);
     expect(options.pane).toBe(lumine.workspace.paneForItem(editor));
     expect(options.searchAllPanes).toBe("window");
+    expect(typeof options.activation.isCurrent).toBe("function");
     expect(target.getCursorBufferPosition()).toEqual(
       jasmine.objectContaining({ row: 1, column: 0 }),
     );
@@ -100,21 +101,8 @@ describe("kernel source navigation through hyperclick", () => {
       anchor.activate();
       query.and.resolveTo(sourceFile);
       const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
-      const started = Promise.withResolvers();
-      const result = Promise.withResolvers();
-      query.and.callFake(() => {
-        started.resolve();
-        return result.promise;
-      });
       workspace.open.calls.reset();
-      const following = suggestion.callback();
-      try {
-        await Promise.race([started.promise, following]);
-        mainPane.activate();
-      } finally {
-        result.resolve(sourceFile);
-        await following;
-      }
+      await suggestion.callback();
 
       expect(workspace.open.calls.count()).toBe(1);
       const call = workspace.open.calls.mostRecent();
@@ -129,6 +117,57 @@ describe("kernel source navigation through hyperclick", () => {
       localTarget?.destroy();
       mainTarget?.destroy();
       await workspace.discardEditorWindows();
+      await lumine.fileWatchClient.settlePendingTeardown();
+      await fs.rm(file, { force: true });
+      await fs.rmdir(directory);
+    }
+  });
+
+  it("preserves the current pane and preview when a definition lookup finishes late", async () => {
+    const workspace = lumine.workspace;
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "repl-hyperclick-"));
+    const file = path.join(directory, "definition.py");
+    const sourceFile = { ...source(), filename: file };
+    let existing;
+    try {
+      await fs.writeFile(file, "# module\ndef target():\n    return 1\n");
+      fs.stat.and.callThrough();
+      workspace.open.and.callThrough();
+      const origin = workspace.paneForItem(editor);
+      const destination = origin.splitRight({ activate: false });
+      const selectedPane = destination.splitRight({ activate: false });
+      existing = await workspace.open(file, { pane: destination });
+      existing.setCursorBufferPosition([0, 0]);
+      destination.setPendingItem(existing);
+      origin.activate();
+      const focus = spyOn(lumine.views.getView(existing), "focus").and.callThrough();
+      query.and.resolveTo(sourceFile);
+      const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
+      const started = Promise.withResolvers();
+      const result = Promise.withResolvers();
+      query.and.callFake(() => {
+        started.resolve();
+        return result.promise;
+      });
+      workspace.open.calls.reset();
+      const following = suggestion.callback();
+      try {
+        await Promise.race([started.promise, following]);
+        selectedPane.activate();
+      } finally {
+        result.resolve(sourceFile);
+        await following;
+      }
+
+      expect(workspace.open.calls.count()).toBe(1);
+      expect(await workspace.open.calls.mostRecent().returnValue).toBeUndefined();
+      expect(workspace.getActivePane()).toBe(selectedPane);
+      expect(workspace.paneForItem(existing)).toBe(destination);
+      expect(destination.getPendingItem()).toBe(existing);
+      expect(existing.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      existing?.destroy();
       await lumine.fileWatchClient.settlePendingTeardown();
       await fs.rm(file, { force: true });
       await fs.rmdir(directory);
