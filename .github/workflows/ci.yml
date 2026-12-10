@@ -51,8 +51,54 @@ jobs:
       - name: Check native ZeroMQ startup and socket cleanup
         run: npm run test:zeromq
 
+  integration-sources:
+    name: Resolve the native integration sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      editor-sha: ${{ steps.sources.outputs.editor-sha }}
+      candidate-sha: ${{ steps.sources.outputs.candidate-sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Validate and record the pinned sources
+        id: sources
+        shell: bash
+        run: |
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const { specPackages } = require("./package.json");
+          const pins = require("./.github/spec-sources.lock.json");
+          const fullSha = /^[a-f0-9]{40}$/;
+          assert(Array.isArray(specPackages), "specPackages must be an array");
+          assert(pins && typeof pins === "object" && !Array.isArray(pins), "Expected a source map");
+          assert.deepEqual(Object.keys(pins).sort(), ["lumine", ...specPackages].sort());
+          for (const [name, sha] of Object.entries(pins)) {
+            assert(typeof sha === "string" && fullSha.test(sha), `Invalid SHA for ${name}`);
+          }
+          const candidate = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          assert.match(candidate, fullSha);
+          assert.equal(candidate, process.env.GITHUB_SHA);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `editor-sha=${pins.lumine}\ncandidate-sha=${candidate}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            "### Native integration sources",
+            "",
+            "Candidate `" + candidate + "`",
+            "",
+            "```json",
+            JSON.stringify(pins, null, 2),
+            "```",
+            "",
+          ].join("\n"));
+          NODE
+
   kernel-lifecycle:
     name: Real kernel lifecycle on ${{ matrix.os }}
+    needs: integration-sources
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -61,12 +107,14 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.integration-sources.outputs.candidate-sha }}
       - name: Check out the Windows process termination helper
         if: runner.os == 'Windows'
         uses: actions/checkout@v7
         with:
           repository: lumine-code/lumine
-          ref: master
+          ref: ${{ needs.integration-sources.outputs.editor-sha }}
           path: lumine-process-core
           persist-credentials: false
           sparse-checkout: /src/process-tree.js
@@ -100,6 +148,7 @@ jobs:
     # editor runtime (lumine config/notifications, the watchFile path-watcher), so
     # full runtime suites run on all three supported operating systems.
     name: Lumine integration specs on ${{ matrix.os }}
+    needs: integration-sources
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -119,10 +168,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.integration-sources.outputs.candidate-sha }}
           path: jupyter-repl
       - uses: actions/checkout@v7
         with:
           repository: lumine-code/lumine
+          ref: ${{ needs.integration-sources.outputs.editor-sha }}
           path: lumine
       - name: Check out the original runtime for the full regression control
         if: runner.os == 'Linux'
@@ -177,7 +228,10 @@ jobs:
         run: npm run build
       - name: Install ecosystem integration peers in an isolated home
         working-directory: lumine
-        run: node script/install-spec-packages.js --package ../jupyter-repl --home "$RUNNER_TEMP/jupyter-spec-home" --github-env "$GITHUB_ENV"
+        run: >-
+          node script/install-spec-packages.js --package ../jupyter-repl
+          --home "$RUNNER_TEMP/jupyter-spec-home" --lock ../jupyter-repl/.github/spec-sources.lock.json
+          --github-env "$GITHUB_ENV"
       - name: Verify the identical regressions against the original full runtime
         id: original-runtime-control
         if: runner.os == 'Linux'

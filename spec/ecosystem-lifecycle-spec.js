@@ -344,9 +344,35 @@ describe("nine-package Jupyter lifecycle", () => {
   });
 
   it("reconnects notebook and cells consumers after runtime cache teardown", async () => {
+    jasmine.useRealClock();
     await activateFamily();
     const notebook = await main("jupyter-view").newNotebook();
     await notebook._sourceEditorSetupPromise;
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 3;
+    canvas.getContext("2d").fillRect(0, 0, canvas.width, canvas.height);
+    const png = canvas.toDataURL("image/png");
+    const cell = notebook.document.getCell(0);
+    cell.addOutput({
+      output_type: "display_data",
+      data: { "image/png": png.split(",")[1] },
+      metadata: {},
+    });
+    const storedOutputs = JSON.stringify(cell.outputs);
+    const waitForPng = (alt, description) =>
+      globalThis.conditionPromise(() => {
+        const image = notebook.getElement()?.querySelector(".jupyter-output-container img");
+        return (
+          image?.alt === alt &&
+          image.getAttribute("src") === png &&
+          image.complete &&
+          image.naturalWidth === canvas.width &&
+          image.naturalHeight === canvas.height
+        );
+      }, description);
+    await waitForPng("Output", "notebook PNG rendered through REPL");
+
     const cells = peerModule("jupyter-cells", "services");
     const firstExecution = cells.getExecution();
     const firstOutput = peerModule("jupyter-view", "output-renderer").get();
@@ -365,6 +391,8 @@ describe("nine-package Jupyter lifecycle", () => {
     expect(cells.getExecution()).toBeNull();
     expect(main("jupyter-view").executionService).toBeNull();
     expect(peerModule("jupyter-view", "output-renderer").get()).toBeNull();
+    await waitForPng("", "notebook PNG rendered without the REPL provider");
+    expect(JSON.stringify(cell.outputs)).toBe(storedOutputs);
     expect(prompt.getKernelProvider()).toBeNull();
     expect(prompt.getExecutionService()).toBeNull();
     expect(monitor.component.provider.getRunningKernels()).toEqual([]);
@@ -375,6 +403,8 @@ describe("nine-package Jupyter lifecycle", () => {
     expect(cells.getExecution() !== firstExecution).toBe(true);
     expect(main("jupyter-view").executionService).toBe(cells.getExecution());
     expect(peerModule("jupyter-view", "output-renderer").get() !== firstOutput).toBe(true);
+    await waitForPng("Output", "notebook PNG rendered through the new REPL provider");
+    expect(JSON.stringify(cell.outputs)).toBe(storedOutputs);
     expect(prompt.getExecutionService()).toBe(cells.getExecution());
     expect(prompt.getKernelProvider()).toBe(main("jupyter-repl").provideJupyterKernel());
     expect(monitor.component.provider).toBe(prompt.getKernelProvider());
