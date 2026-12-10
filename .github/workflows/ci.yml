@@ -179,6 +179,7 @@ jobs:
         working-directory: lumine
         run: node script/install-spec-packages.js --package ../jupyter-repl --home "$RUNNER_TEMP/jupyter-spec-home" --github-env "$GITHUB_ENV"
       - name: Verify the identical regressions against the original full runtime
+        id: original-runtime-control
         if: runner.os == 'Linux'
         working-directory: lumine
         timeout-minutes: 20
@@ -202,8 +203,18 @@ jobs:
           node -e 'const fs = require("node:fs"); const file = "../jupyter-repl-original/lib/services/provided/hyperclick.js"; const text = fs.readFileSync(file, "utf8"); const oldCall = "editor.scrollToBufferPosition([source.line - 1, 0], { center: true });"; if (text.split(oldCall).length !== 2) throw new Error("Expected exactly one original hyperclick navigation call"); fs.writeFileSync(file, text.replace(oldCall, "editor.scrollToBufferPosition([source.line - 1, 0], { mode: \"center\" });"));'
           peer_home="$LUMINE_HOME"
           export LUMINE_HOME="$RUNNER_TEMP/jupyter-original-home"
-          mkdir -p "$LUMINE_HOME"
-          ln -s "$peer_home/packages" "$LUMINE_HOME/packages"
+          # Keep the last notebook peer compatible with the original kernel service.
+          control_peers="$RUNNER_TEMP/jupyter-original-peers"
+          mkdir -p "$control_peers"
+          printf '%s\n' '{"name":"jupyter-original-peers","version":"1.0.0","specPackages":["jupyter-view"]}' > "$control_peers/package.json"
+          node script/install-spec-packages.js --package "$control_peers" --home "$LUMINE_HOME" \
+            --sha jupyter-view=0ca6179b927b232f95aafb34b358d8d4e913b792
+          for peer in "$peer_home/packages/"*; do
+            name="${peer##*/}"
+            if [[ "$name" != "jupyter-view" ]]; then
+              ln -s "$peer" "$LUMINE_HOME/packages/$name"
+            fi
+          done
           export HOME="$LUMINE_HOME" USERPROFILE="$LUMINE_HOME"
           set +e
           xvfb-run --auto-servernum npm start -- --test ../jupyter-repl-original/spec > "$RUNNER_TEMP/jupyter-original.log" 2>&1
@@ -212,6 +223,7 @@ jobs:
           cat "$RUNNER_TEMP/jupyter-original.log"
           node ../jupyter-repl/script/check-original-runtime.js "$RUNNER_TEMP/jupyter-original.log" "$original_status"
       - name: Run the Jasmine spec suite
+        if: ${{ !cancelled() && (success() || steps.original-runtime-control.conclusion == 'failure') }}
         working-directory: lumine
         timeout-minutes: 20
         run: |
