@@ -115,16 +115,38 @@ describe("jupyter-repl bootstrap", () => {
     edge.dispose();
   });
 
-  it("keeps a replacement cells provider when the old provider detaches", () => {
-    const first = {};
-    const second = {};
-    const original = pack.mainModule.consumeJupyterCells(first);
-    const replacement = pack.mainModule.consumeJupyterCells(second);
-    original.dispose();
-    expect(pack.mainModule.getJupyterCellsService()).toBe(second);
-    replacement.dispose();
-    expect(pack.mainModule.getJupyterCellsService()).toBeNull();
-  });
+  for (const [serviceName, getter] of [
+    ["jupyter.cells", "getJupyterCellsService"],
+    ["image-editor", "getImageEditorService"],
+  ]) {
+    it(`uses the latest connected ${serviceName} provider across either withdrawal order`, () => {
+      const { serviceHub } = lumine.packages;
+      const first = {};
+      const second = {};
+      const original = serviceHub.provide(serviceName, "1.0.0", first);
+      let replacement = serviceHub.provide(serviceName, "1.0.0", second);
+      const get = pack.mainModule[getter];
+      const readCells = require("../lib/code-manager-state").getCellsService;
+      const expectProvider = (service) => {
+        expect(get()).toBe(service);
+        if (serviceName === "jupyter.cells") expect(readCells()).toBe(service);
+      };
+      try {
+        expectProvider(second);
+        replacement.dispose();
+        expectProvider(first);
+
+        replacement = serviceHub.provide(serviceName, "1.0.0", second);
+        original.dispose();
+        expectProvider(second);
+        replacement.dispose();
+        expectProvider(null);
+      } finally {
+        original.dispose();
+        replacement.dispose();
+      }
+    });
+  }
 
   it("retires the hyperclick facade when the package unloads", async () => {
     const provider = pack.mainModule.provideHyperclick();
@@ -138,16 +160,5 @@ describe("jupyter-repl bootstrap", () => {
         null,
       ),
     ).toBeUndefined();
-  });
-
-  it("keeps a replacement image provider when the old provider detaches", () => {
-    const first = {};
-    const second = {};
-    const original = pack.mainModule.consumeImageEditor(first);
-    const replacement = pack.mainModule.consumeImageEditor(second);
-    original.dispose();
-    expect(pack.mainModule.getImageEditorService()).toBe(second);
-    replacement.dispose();
-    expect(pack.mainModule.getImageEditorService()).toBeNull();
   });
 });

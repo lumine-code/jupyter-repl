@@ -37,7 +37,7 @@ describe("kernel source navigation through hyperclick", () => {
       runningKernels: [kernel],
       kernelMapping: new Map([[`Unsaved Editor ${editor.id}`, kernel]]),
     };
-    context = { getAdapterServices: () => [], getIPythonSource: () => null };
+    context = { getAdapterServices: () => [], getIPythonSourceSelection: () => null };
     const registry = new (require("../lib/plugin-api/jupyter-provider"))(new Emitter(), {
       getStore: () => store,
       getAdapterServices: () => context.getAdapterServices(),
@@ -130,27 +130,28 @@ describe("kernel source navigation through hyperclick", () => {
     const language = await lumine.packages.activatePackage("language-ipython");
     await language.resourceLoadPromise;
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.python.ipy"));
-    const service = {
-      project: async () => ({ isCurrent: () => true, isPythonRange: () => false }),
+    const selection = {
+      service: { project: async () => ({ isCurrent: () => true, isPythonRange: () => false }) },
     };
     provider.dispose();
     provider = require("../lib/services/provided/hyperclick").createHyperclickProvider({
       ...context,
-      getIPythonSource: () => service,
+      getIPythonSourceSelection: () => selection,
     });
     expect(await provider.getSuggestionForWord(editor, "alias", range())).toBeUndefined();
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("discards a pending IPython answer when its projection provider detaches", async () => {
+  it("discards a pending IPython answer even when its displaced projection provider returns", async () => {
     const language = await lumine.packages.activatePackage("language-ipython");
     await language.resourceLoadPromise;
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.python.ipy"));
-    let service = { project: async () => ({ isCurrent: () => true, isPythonRange: () => true }) };
+    const service = { project: async () => ({ isCurrent: () => true, isPythonRange: () => true }) };
+    let selection = { service };
     provider.dispose();
     provider = require("../lib/services/provided/hyperclick").createHyperclickProvider({
       ...context,
-      getIPythonSource: () => service,
+      getIPythonSourceSelection: () => selection,
     });
     let finish, started;
     const queried = new Promise((resolve) => {
@@ -165,9 +166,11 @@ describe("kernel source navigation through hyperclick", () => {
     );
     const pending = provider.getSuggestionForWord(editor, "alias", range());
     await queried;
-    service = null;
+    selection = { service };
     finish(source());
     expect(await pending).toBeUndefined();
+    query.and.resolveTo(source());
+    expect(await provider.getSuggestionForWord(editor, "alias", range())).toBeTruthy();
   });
 
   it("does not claim a symbol for which the kernel cannot provide source", async () => {

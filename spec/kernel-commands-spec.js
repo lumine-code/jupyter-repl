@@ -99,7 +99,7 @@ describe("kernel commands picker command", () => {
     ).toBe(true);
   });
 
-  it("waits for work from the delivered terminal and opens the invoking kernel's console", async () => {
+  it("keeps pending terminal work with its provider and uses the surviving provider for later dispatches", async () => {
     const kernel = {
       executionState: "idle",
       transport: { lifecycle: "ready", connectionFile: "first-kernel.json" },
@@ -114,8 +114,11 @@ describe("kernel commands picker command", () => {
     await lumine.workspace.open(item);
     store.updateActivePaneItem(item);
     const work = Promise.withResolvers();
-    const run = jasmine.createSpy("run").and.returnValue(work.promise);
-    const publication = lumine.packages.serviceHub.provide("terminal", "1.0.0", { run });
+    const run = jasmine.createSpy("replacement run").and.returnValue(work.promise);
+    const originalRun = jasmine.createSpy("original run").and.resolveTo();
+    const { serviceHub } = lumine.packages;
+    const original = serviceHub.provide("terminal", "1.0.0", { run: originalRun });
+    const replacement = serviceHub.provide("terminal", "1.0.0", { run });
 
     const target = lumine.workspace.getElement();
     try {
@@ -128,6 +131,7 @@ describe("kernel commands picker command", () => {
       const [commands] = run.calls.argsFor(0);
       expect(commands?.length).toBe(1);
       expect(commands?.[0]).toContain('"first-kernel.json"');
+      expect(originalRun).not.toHaveBeenCalled();
 
       const otherKernel = {
         executionState: "idle",
@@ -140,13 +144,19 @@ describe("kernel commands picker command", () => {
         getTitle: () => "Other Kernel Client",
         element: document.createElement("div"),
       });
+      replacement.dispose();
+      await lumine.commands.dispatch(target, "jupyter-repl:open-terminal");
+      expect(originalRun).toHaveBeenCalledTimes(1);
+      const [fallbackCommands] = originalRun.calls.argsFor(0);
+      expect(fallbackCommands?.[0]).toContain('"other-kernel.json"');
       expect(completed).toBeFalse();
       work.resolve();
       await dispatched;
       expect(completed).toBeTrue();
     } finally {
       work.resolve();
-      publication.dispose();
+      replacement.dispose();
+      original.dispose();
     }
 
     const notify = spyOn(lumine.notifications, "addError");
@@ -156,6 +166,7 @@ describe("kernel commands picker command", () => {
     expect(title).toBe("jupyter-repl");
     expect(options?.description).toContain("No terminal service available");
     expect(run).toHaveBeenCalledTimes(1);
+    expect(originalRun).toHaveBeenCalledTimes(1);
   });
 
   for (const [command, method] of [
