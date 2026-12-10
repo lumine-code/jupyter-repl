@@ -5,7 +5,6 @@ describe("typed source preparation", () => {
   let editor;
   let cells;
   let registration;
-  let main;
   let source;
 
   beforeEach(async () => {
@@ -16,7 +15,6 @@ describe("typed source preparation", () => {
       path.resolve(__dirname, "../../jupyter-cells"),
     );
     cells = provider.mainModule.provideJupyterCells();
-    main = require("../lib/main");
     source = require("../lib/run-source");
     editor = await lumine.workspace.open();
     lumine.grammars.assignLanguageMode(editor.getBuffer(), "source.python.ipy");
@@ -106,13 +104,30 @@ describe("typed source preparation", () => {
     }
   });
 
-  it("does not execute a mixed document when the required service is unavailable", async () => {
-    const request = spyOn(lumine.packages, "requestService").and.returnValue(Promise.resolve(null));
-    editor.setText("# %% [raw]\nprint('raw')\n");
-    expect(await source.selectionBlocks(editor, () => null)).toEqual([]);
-    expect(request).toHaveBeenCalledWith("jupyter.cells", "^1.0.0");
-    expect(lumine.notifications.getNotifications().at(-1).getMessage()).toContain("jupyter-cells");
-    expect(main.getJupyterCellsService()).toBeDefined();
+  it("requires a published cells service for mixed IPython execution", async () => {
+    const repl = await lumine.packages.activatePackage(path.resolve(__dirname, ".."));
+    const readCells = repl.mainModule.getJupyterCellsService;
+    try {
+      editor.setText("# %% [raw]\nprint('raw')\n");
+      editor.setSelectedBufferRange([
+        [1, 0],
+        [1, 12],
+      ]);
+      expect(readCells()).not.toBeNull();
+
+      await lumine.packages.deactivatePackage("jupyter-cells");
+      expect(readCells()).toBeNull();
+      expect(await source.selectionBlocks(editor, readCells)).toEqual([]);
+      expect(lumine.notifications.getNotifications().at(-1).getMessage()).toContain(
+        "jupyter-cells",
+      );
+
+      await lumine.packages.activatePackage("jupyter-cells");
+      const blocks = await source.selectionBlocks(editor, readCells);
+      expect(blocks.map((block) => block.cellType)).toEqual(["raw"]);
+    } finally {
+      await lumine.packages.deactivatePackage(repl.name);
+    }
   });
 
   it("keeps cell magic execution available in ordinary Python without jupyter-cells", async () => {

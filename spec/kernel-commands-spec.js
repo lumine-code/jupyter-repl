@@ -99,10 +99,10 @@ describe("kernel commands picker command", () => {
     ).toBe(true);
   });
 
-  it("waits for the terminal service before completing the first open command", async () => {
+  it("waits for work from the delivered terminal and opens the invoking kernel's console", async () => {
     const kernel = {
       executionState: "idle",
-      transport: { lifecycle: "ready", connectionFile: "kernel.json" },
+      transport: { lifecycle: "ready", connectionFile: "first-kernel.json" },
       destroy: jasmine.createSpy("destroy"),
     };
     store.runningKernels = [kernel];
@@ -113,42 +113,49 @@ describe("kernel commands picker command", () => {
     };
     await lumine.workspace.open(item);
     store.updateActivePaneItem(item);
-    const mainModule = lumine.packages.getLoadedPackage("jupyter-repl").mainModule;
-    const terminalService = {};
-    let deliverService;
-    let delivery;
-    const serviceReady = new Promise((resolve) => {
-      deliverService = resolve;
-    });
-    const request = spyOn(lumine.packages, "requestService").and.callFake(async () => {
-      await serviceReady;
-      delivery = mainModule.consumeTerminal(terminalService);
-      return true;
-    });
-    const launcher = require("../lib/launch-jupyter");
-    const open = spyOn(launcher, "openJupyterConsole").and.resolveTo();
+    const work = Promise.withResolvers();
+    const run = jasmine.createSpy("run").and.returnValue(work.promise);
+    const publication = lumine.packages.serviceHub.provide("terminal", "1.0.0", { run });
 
-    const dispatched = lumine.commands.dispatch(
-      lumine.views.getView(lumine.workspace),
-      "jupyter-repl:open-terminal",
-    );
-    await Promise.resolve();
+    const target = lumine.workspace.getElement();
+    try {
+      let completed = false;
+      const dispatched = lumine.commands.dispatch(target, "jupyter-repl:open-terminal").then(() => {
+        completed = true;
+      });
+      await Promise.resolve();
+      expect(run).toHaveBeenCalledTimes(1);
+      const [commands] = run.calls.argsFor(0);
+      expect(commands?.length).toBe(1);
+      expect(commands?.[0]).toContain('"first-kernel.json"');
 
-    expect(request).toHaveBeenCalledWith("terminal", "^1.0.0");
-    expect(open).not.toHaveBeenCalled();
-    const otherKernel = { executionState: "idle", destroy() {} };
-    store.runningKernels = [kernel, otherKernel];
-    await lumine.workspace.open({
-      getJupyterKernel: () => otherKernel,
-      getTitle: () => "Other Kernel Client",
-      element: document.createElement("div"),
-    });
-    deliverService();
-    await dispatched;
+      const otherKernel = {
+        executionState: "idle",
+        transport: { lifecycle: "ready", connectionFile: "other-kernel.json" },
+        destroy() {},
+      };
+      store.runningKernels = [kernel, otherKernel];
+      await lumine.workspace.open({
+        getJupyterKernel: () => otherKernel,
+        getTitle: () => "Other Kernel Client",
+        element: document.createElement("div"),
+      });
+      expect(completed).toBeFalse();
+      work.resolve();
+      await dispatched;
+      expect(completed).toBeTrue();
+    } finally {
+      work.resolve();
+      publication.dispose();
+    }
 
-    expect(open.calls.mostRecent().args[0]).toBe(terminalService);
-    expect(open.calls.mostRecent().args[1].kernel).toBe(kernel);
-    delivery.dispose();
+    const notify = spyOn(lumine.notifications, "addError");
+    await lumine.commands.dispatch(target, "jupyter-repl:open-terminal");
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [title, options] = notify.calls.argsFor(0);
+    expect(title).toBe("jupyter-repl");
+    expect(options?.description).toContain("No terminal service available");
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   for (const [command, method] of [
