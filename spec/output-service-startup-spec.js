@@ -34,6 +34,8 @@ describe("the output service bootstrap", () => {
       require: (request) => {
         if (request === "lumine") return {};
         if (request === "./code-manager-state") return {};
+        if (request === "./services/consumed/suggestion-list")
+          return { consumeSuggestionList() {} };
         if (request === "node:path") return path;
         if (request === "./kernel-availability") return require("../lib/kernel-availability");
         if (request === "./output-accumulator") return factory;
