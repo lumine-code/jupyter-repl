@@ -23,6 +23,7 @@
   },
   "specPackages": [
     "hyperclick",
+    "image-editor",
     "jupyter-cells",
     "jupyter-explorer",
     "jupyter-inspector",
