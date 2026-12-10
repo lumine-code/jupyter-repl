@@ -424,8 +424,13 @@ describe("kernel launcher", () => {
       const sweep = fakeProcess();
       spyOn(ChildProcess, "spawn").and.returnValue(sweep);
 
-      const termination = onPlatform("win32", () => killProcessTree(child));
+      let settled = false;
+      const termination = onPlatform("win32", () => killProcessTree(child)).then(() => {
+        settled = true;
+      });
       child.exit(0);
+      await Promise.resolve();
+      expect(settled).toBe(false);
       sweep.exitCode = 0;
       sweep.emit("close", 0, null);
       await termination;
@@ -444,6 +449,7 @@ describe("kernel launcher", () => {
         rejection = error;
       });
       window.advanceClock(PROCESS_TREE_KILL_TIMEOUT_MS);
+      sweep.emit("close", null, "SIGTERM");
       window.advanceClock(PROCESS_TREE_EXIT_GRACE_MS);
       await termination.catch(() => {});
 
@@ -465,6 +471,18 @@ describe("kernel launcher", () => {
       sweep.emit("error", new Error("taskkill unavailable"));
       await termination;
 
+      expect(child.kill).toHaveBeenCalledOnceWith();
+    });
+
+    it("falls back when spawning taskkill throws synchronously", async () => {
+      const child = fakeProcess();
+      spyOn(ChildProcess, "spawn").and.throwError("taskkill unavailable");
+      child.kill.and.callFake(() => {
+        child.exit(null, "SIGTERM");
+        return true;
+      });
+
+      await onPlatform("win32", () => killProcessTree(child));
       expect(child.kill).toHaveBeenCalledOnceWith();
     });
   });

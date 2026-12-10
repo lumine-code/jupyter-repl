@@ -18,6 +18,14 @@ const { Emitter, Disposable, CompositeDisposable } = require(
     ? path.join(resourcePath, "node_modules/@lumine-code/event-kit")
     : "@lumine-code/event-kit",
 );
+const runtime = { Emitter, Disposable, CompositeDisposable };
+if (process.platform === "win32") {
+  const corePath = process.env.LUMINE_TEST_CORE_PATH || resourcePath;
+  assert(corePath, "Set LUMINE_TEST_CORE_PATH to the Lumine core checkout for Windows.");
+  runtime.terminateWindowsProcessTree = require(
+    path.join(path.resolve(corePath), "src/process-tree.js"),
+  ).terminateWindowsProcessTree;
+}
 const esbuild = require("esbuild");
 const libRoot = path.resolve(__dirname, "../lib");
 const temporaryParent = fs.realpathSync.native(
@@ -75,7 +83,7 @@ global.lumine = {
 };
 const originalLoad = Module._load;
 Module._load = function (name, parent, isMain) {
-  if (name === "lumine") return { Emitter, Disposable, CompositeDisposable };
+  if (name === "lumine") return runtime;
   if (name === "./store" && parent?.filename.startsWith(libRoot + path.sep)) return editorStore;
   return originalLoad.call(this, name, parent, isMain);
 };

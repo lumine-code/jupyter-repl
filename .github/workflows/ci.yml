@@ -61,6 +61,16 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
+      - name: Check out the Windows process termination helper
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v7
+        with:
+          repository: lumine-code/lumine
+          ref: master
+          path: lumine-process-core
+          persist-credentials: false
+          sparse-checkout: /src/process-tree.js
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -81,6 +91,7 @@ jobs:
       - name: Exercise real kernel starts, restarts and request cleanup
         timeout-minutes: 3
         env:
+          LUMINE_TEST_CORE_PATH: ${{ runner.os == 'Windows' && format('{0}/lumine-process-core', github.workspace) || '' }}
           LUMINE_TEST_TEMP_DIR: ${{ runner.temp }}
         run: npm run test:kernel-lifecycle
 
