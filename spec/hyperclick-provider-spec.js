@@ -1,4 +1,5 @@
 const { wrapSession } = require("./helpers/session");
+const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { Range, Emitter } = require("lumine");
@@ -67,10 +68,71 @@ describe("kernel source navigation through hyperclick", () => {
     query.and.resolveTo(latest);
     await suggestion.callback();
     expect(query.calls.count()).toBe(2);
-    expect(lumine.workspace.open).toHaveBeenCalledWith(latest.filename, { searchAllPanes: true });
+    const [opened, options] = lumine.workspace.open.calls.mostRecent().args;
+    expect(opened).toBe(latest.filename);
+    expect(options.pane).toBe(lumine.workspace.paneForItem(editor));
+    expect(options.searchAllPanes).toBe("window");
     expect(target.getCursorBufferPosition()).toEqual(
       jasmine.objectContaining({ row: 1, column: 0 }),
     );
+  });
+
+  it("uses the source already open in the invoking window rather than its main-window copy", async () => {
+    const workspace = lumine.workspace;
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "repl-hyperclick-"));
+    const file = path.join(directory, "definition.py");
+    const sourceFile = { ...source(), filename: file };
+    let mainTarget, localTarget;
+    try {
+      await fs.writeFile(file, "# module\ndef target():\n    return 1\n");
+      fs.stat.and.callThrough();
+      workspace.open.and.callThrough();
+      const auxiliary = await workspace.openEditorWindow({ show: false });
+      const anchor = auxiliary.getEditorContainer().getActivePane();
+      await workspace.movePaneItem(editor, { targetPane: anchor });
+      const sibling = anchor.splitRight({ activate: false });
+      const mainPane = workspace.getMainWindow().getEditorContainer().getActivePane();
+      mainTarget = await workspace.open(file, { pane: mainPane });
+      localTarget = await workspace.open(file, { pane: sibling });
+      expect(mainTarget).not.toBe(localTarget);
+      mainTarget.setCursorBufferPosition([0, 0]);
+      localTarget.setCursorBufferPosition([0, 0]);
+      anchor.activate();
+      query.and.resolveTo(sourceFile);
+      const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
+      const started = Promise.withResolvers();
+      const result = Promise.withResolvers();
+      query.and.callFake(() => {
+        started.resolve();
+        return result.promise;
+      });
+      workspace.open.calls.reset();
+      const following = suggestion.callback();
+      try {
+        await Promise.race([started.promise, following]);
+        mainPane.activate();
+      } finally {
+        result.resolve(sourceFile);
+        await following;
+      }
+
+      expect(workspace.open.calls.count()).toBe(1);
+      const call = workspace.open.calls.mostRecent();
+      expect(call?.args[0]).toBe(file);
+      expect(call?.args[1]?.pane).toBe(anchor);
+      expect(call?.args[1]?.searchAllPanes).toBe("window");
+      expect(await call?.returnValue).toBe(localTarget);
+      expect(workspace.paneForItem(localTarget)).toBe(sibling);
+      expect(localTarget.getCursorBufferPosition().toArray()).toEqual([1, 0]);
+      expect(mainTarget.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+    } finally {
+      localTarget?.destroy();
+      mainTarget?.destroy();
+      await workspace.discardEditorWindows();
+      await lumine.fileWatchClient.settlePendingTeardown();
+      await fs.rm(file, { force: true });
+      await fs.rmdir(directory);
+    }
   });
 
   it("declines unbound and busy kernels without sending a request", async () => {
