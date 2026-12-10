@@ -109,11 +109,20 @@ class ResultViewComponent {
 
   handleClick = (event) => {
     if (event.ctrlKey || event.metaKey) {
-      actions.openInEditor(this.refs.display, this.store.outputs);
+      return this.openInEditor();
     } else {
       actions.copyToClipboard(this.refs.display, this.store.outputs);
     }
   };
+
+  openInEditor(outputs = this.store.outputs, context) {
+    const display = this.refs.display;
+    return actions.openInEditor(display, outputs, {
+      target: display ?? this.element,
+      context,
+      isCurrent: () => !this.destroyed && (!display || this.refs.display === display),
+    });
+  }
 
   // A click that ends a text selection is the user selecting, not asking for a
   // copy of everything.
