@@ -2,8 +2,9 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 const requireCurrent = createRequire(path.join(__dirname, "..", "package.json"));
 
-class FakeWorker {
+class FakeWorker extends EventTarget {
   constructor() {
+    super();
     this.requests = [];
     this.terminations = 0;
   }
@@ -178,21 +179,44 @@ describe("the persistent MathJax worker client", () => {
     expect(createWorker.calls.count()).toBe(2);
   });
 
-  it("rejects pending work on an unreadable worker message and permits retry", async () => {
-    const first = client.render("$a$").catch((error) => error);
-    const second = client.render("$b$").catch((error) => error);
-    const failedWorker = workers[0];
-    failedWorker.onmessageerror({});
-    for (const outcome of await Promise.all([first, second])) {
-      expect(outcome).toEqual(jasmine.any(Error));
-    }
-    expect(failedWorker.terminations).toBe(1);
+  it("releases the real Chromium worker on messageerror and renders with a fresh worker", async () => {
+    jasmine.useRealClock();
+    client.dispose();
+    client = new MathJaxClient();
+    const createUrl = spyOn(URL, "createObjectURL").and.callThrough();
+    const revokeUrl = spyOn(URL, "revokeObjectURL").and.callThrough();
+    const warmed = client.warm();
+    const failedUrl = createUrl.calls.mostRecent().returnValue;
+    await warmed;
+    const failedWorker = client.record.worker;
+    const terminate = spyOn(failedWorker, "terminate").and.callThrough();
+    const pending = Promise.allSettled([client.render("$a$"), client.render("$b$")]);
+    expect(client.pending.size).toBe(2);
 
+    failedWorker.dispatchEvent(new MessageEvent("messageerror"));
+
+    expect(client.record).toBeNull();
+    expect(client.pending.size).toBe(0);
+    // Let afterEach retire the worker if the Chromium event was not handled.
+    // Awaiting the requests in that case would wait for MathJax or its timeout.
+    if (client.record) return;
+    for (const outcome of await pending) {
+      expect(outcome.status).toBe("rejected");
+      expect(outcome.reason?.message).toBe("MathJax worker result could not be read");
+    }
+
+    const replacementWarm = client.warm();
+    expect(replacementWarm).not.toBe(warmed);
     const retry = client.render("$c$");
-    const replacement = workers[1];
-    replacement.reply(replacement.requests[0], { runs: [] });
-    expect(await retry).toEqual([]);
-    expect(createWorker.calls.count()).toBe(2);
+    expect(client.record.worker).not.toBe(failedWorker);
+    failedWorker.dispatchEvent(new MessageEvent("messageerror"));
+    await replacementWarm;
+    const runs = await retry;
+    expect(runs.length).toBe(1);
+    expect(runs[0]?.kind).toBe("math");
+    expect(runs[0]?.svg).toContain("<svg");
+    expect(terminate).toHaveBeenCalledTimes(1);
+    expect(revokeUrl.calls.allArgs().filter(([url]) => url === failedUrl)).toEqual([[failedUrl]]);
   });
 
   it("ignores replies from a retired worker while its replacement is rendering", async () => {
