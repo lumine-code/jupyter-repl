@@ -227,6 +227,72 @@ describe("kernel source navigation through hyperclick", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  for (const [reason, invalidate] of [
+    ["a source edit", () => editor.setText("other")],
+    ["a kernel restart", () => kernel.transport.events.emit("reset", "Kernel restarted")],
+  ]) {
+    it(`stops waiting for syntax after ${reason} even if the worker has not answered`, async () => {
+      const analysis = Promise.withResolvers();
+      spyOn(editor, "analyzeSyntax").and.returnValue(analysis.promise);
+      const pending = provider.getSuggestionForWord(editor, "alias", range());
+      const { signal } = editor.analyzeSyntax.calls.first().args[3];
+      expect(signal.aborted).toBeFalse();
+      invalidate();
+      expect(signal.aborted).toBeTrue();
+      expect(await pending).toBeUndefined();
+      analysis.reject(new Error("late syntax failure"));
+      expect(query).not.toHaveBeenCalled();
+    });
+  }
+
+  it("drops only the cancelled IPython waiter while a second lookup uses the same projection", async () => {
+    const language = await lumine.packages.activatePackage("language-ipython");
+    await language.resourceLoadPromise;
+    editor.setGrammar(lumine.grammars.grammarForScopeName("source.python.ipy"));
+    const projection = Promise.withResolvers();
+    const project = jasmine.createSpy("project").and.returnValue(projection.promise);
+    const selection = { service: { project } };
+    provider.dispose();
+    provider = require("../lib/services/provided/hyperclick").createHyperclickProvider({
+      ...context,
+      getIPythonSourceSelection: () => selection,
+    });
+    const controller = new AbortController();
+    const first = provider.getSuggestionForWord(editor, "alias", range(), {
+      signal: controller.signal,
+    });
+    await globalThis.conditionPromise(() => project.calls.count() === 1, "first projection");
+    const second = provider.getSuggestionForWord(editor, "alias", range());
+    await globalThis.conditionPromise(() => project.calls.count() === 2, "second projection");
+    controller.abort();
+    expect(await first).toBeUndefined();
+    expect(project.calls.argsFor(0)[1].signal.aborted).toBeTrue();
+    expect(project.calls.argsFor(1)[1].signal.aborted).toBeFalse();
+    expect(query).not.toHaveBeenCalled();
+    projection.resolve({ isCurrent: () => true, isPythonRange: () => true });
+    expect(await second).toBeTruthy();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases a pending file lookup when the pointer leaves the word", async () => {
+    const stat = Promise.withResolvers();
+    const controller = new AbortController();
+    fs.stat.and.callFake((file) =>
+      file === filename ? stat.promise : Promise.resolve({ isFile: () => true }),
+    );
+    const pending = provider.getSuggestionForWord(editor, "alias", range(), {
+      signal: controller.signal,
+    });
+    await globalThis.conditionPromise(
+      () => fs.stat.calls.allArgs().some(([file]) => file === filename),
+      "source file lookup",
+    );
+    controller.abort();
+    expect(await pending).toBeUndefined();
+    stat.reject(new Error("late file failure"));
+    expect(lumine.workspace.open).not.toHaveBeenCalled();
+  });
+
   it("leaves non-Python regions in an IPython document to their own providers", async () => {
     const language = await lumine.packages.activatePackage("language-ipython");
     await language.resourceLoadPromise;
@@ -340,8 +406,8 @@ describe("kernel source navigation through hyperclick", () => {
     const signal = query.calls.argsFor(0)[2].signal;
     provider.dispose();
     expect(signal.aborted).toBe(true);
-    finish(source());
     expect(await pending).toBeUndefined();
+    finish(source());
   });
 
   it("uses the notebook adapter's binding and guarded source link", async () => {

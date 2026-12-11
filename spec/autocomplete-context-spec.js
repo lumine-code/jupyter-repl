@@ -220,6 +220,61 @@ describe("source assistance in the addressed editor's session", () => {
     expect(query.calls.argsFor(0)[0]).toBe(second.getPluginWrapper());
   });
 
+  it("withdraws only the panel's queued kernel probe when Hyperclick cancels a lookup", async () => {
+    const hyperclick = await lumine.packages.activatePackage("hyperclick");
+    const cancelQueued = jasmine.createSpy("cancel queued probe").and.returnValue(true);
+    spyOn(first.transport, "executeWatch");
+    spyOn(second.transport, "executeWatch").and.returnValue({ cancelQueued });
+    const controller = new AbortController();
+    try {
+      const completion = suggestions();
+      const lookup = hyperclick.mainModule.registry.getSuggestion(
+        expression,
+        "va",
+        new Range([0, 0], [0, 2]),
+        controller.signal,
+      );
+      await globalThis.conditionPromise(
+        () => second.transport.executeWatch.calls.any(),
+        "panel kernel query",
+      );
+      controller.abort();
+      expect(await lookup).toBeNull();
+      expect(cancelQueued).toHaveBeenCalledTimes(1);
+      expect(first.transport.executeWatch).not.toHaveBeenCalled();
+      second.transport.reply(second.transport.requests[0], {
+        matches: ["value"],
+        cursor_start: 0,
+        cursor_end: 2,
+      });
+      expect((await completion)[0].text).toBe("value");
+    } finally {
+      controller.abort();
+      await lumine.packages.unloadPackage("hyperclick");
+    }
+  });
+
+  it("retires the facade's pending syntax work without cancelling its caller", async () => {
+    const provider = main.provideHyperclick();
+    const word = new Range([0, 0], [0, 2]);
+    const controller = new AbortController();
+    const analysis = Promise.withResolvers();
+    spyOn(expression, "analyzeSyntax").and.returnValue(analysis.promise);
+    expect(
+      provider.getSuggestionForWord(expression, "va", word, { signal: AbortSignal.abort() }),
+    ).toBeUndefined();
+    expect(expression.analyzeSyntax).not.toHaveBeenCalled();
+    const pending = provider.getSuggestionForWord(expression, "va", word, {
+      signal: controller.signal,
+    });
+    const { signal } = expression.analyzeSyntax.calls.first().args[3];
+    provider.dispose();
+    expect(signal.aborted).toBeTrue();
+    expect(controller.signal.aborted).toBeFalse();
+    expect(await pending).toBeUndefined();
+    analysis.resolve("va");
+  });
+
   it("revokes pending and cached completions when their originating source changes", async () => {
     let pending = suggestions();
     await flush();
