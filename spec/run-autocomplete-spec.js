@@ -223,6 +223,42 @@ describe("Run autocomplete cancellation boundary", () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
+  it("cancels the invocation editor through the live suggestion list during provider cleanup", async () => {
+    const activeEditor = await lumine.workspace.open();
+    editor.setText("");
+    const hub = lumine.packages.serviceHub;
+    const retiring = jasmine.createSpy("retiring suggestion list");
+    const publications = { registrations: new CompositeDisposable() };
+    const event = { target: editor.element };
+    let running;
+    const cleanup = hub.consume(
+      "spec.before-repl-suggestion-list",
+      "1.0.0",
+      () => new Disposable(() => (running = main.run(false, event))),
+    );
+    subscriptions.add(cleanup, publications.registrations);
+    hub.provideForActivation("spec.before-repl-suggestion-list", { "1.0.0": {} }, publications);
+    hub.provideForActivation(
+      "autocomplete.suggestion-list",
+      { "1.0.0": { cancel: retiring } },
+      publications,
+    );
+    try {
+      expect(lumine.workspace.getActiveTextEditor()).toBe(activeEditor);
+      await main.run(false, event);
+      expect(retiring).toHaveBeenCalledOnceWith(editor);
+      expect(cancel).not.toHaveBeenCalled();
+
+      publications.registrations.dispose();
+      await running;
+
+      expect(cancel).toHaveBeenCalledOnceWith(editor);
+      expect(retiring).toHaveBeenCalledTimes(1);
+    } finally {
+      activeEditor.destroy();
+    }
+  });
+
   it("cancels an empty notebook invocation before any kernel selection", async () => {
     const current = adapter();
     current.getRunTargets = () => [];
