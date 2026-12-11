@@ -3,6 +3,7 @@ const { EventEmitter } = require("events");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const timers = require("node:timers");
 
 const {
   PROCESS_TREE_EXIT_GRACE_MS,
@@ -353,6 +354,12 @@ describe("kernel launcher", () => {
   });
 
   describe("killProcessTree", () => {
+    beforeEach(() => {
+      // The process helper runs in both Node and renderer contexts.
+      spyOn(timers, "setTimeout").and.callFake(window.setTimeout.bind(window));
+      spyOn(timers, "clearTimeout").and.callFake(window.clearTimeout.bind(window));
+    });
+
     it("kills a POSIX process with SIGKILL and waits for its exit", async () => {
       const child = fakeProcess();
       let settled = false;
@@ -369,17 +376,15 @@ describe("kernel launcher", () => {
       expect(settled).toBe(true);
     });
 
-    it("sweeps a Windows process tree before falling back to the parent handle", async () => {
+    it("waits for the parent to exit after a successful Windows sweep", async () => {
       const child = fakeProcess(4321);
       const sweep = fakeProcess(9876);
       const spawnProcess = spyOn(ChildProcess, "spawn").and.returnValue(sweep);
-
-      child.kill.and.callFake(() => {
-        child.exit(null, "SIGTERM");
-        return true;
-      });
-
+      let settled = false;
       const termination = onPlatform("win32", () => killProcessTree(child));
+      termination.then(() => {
+        settled = true;
+      });
 
       expect(spawnProcess).toHaveBeenCalledOnceWith("taskkill", ["/PID", "4321", "/T", "/F"], {
         windowsHide: true,
@@ -389,8 +394,31 @@ describe("kernel launcher", () => {
 
       sweep.exitCode = 0;
       sweep.emit("close", 0, null);
+      await window.flushMicrotasks();
+      expect(settled).toBe(false);
+      expect(child.kill).not.toHaveBeenCalled();
+      child.exit(0);
       await termination;
-      expect(child.kill).toHaveBeenCalledOnceWith();
+      expect(child.kill).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the parent handle when it outlives a successful sweep", async () => {
+      const child = fakeProcess();
+      const sweep = fakeProcess();
+      spyOn(ChildProcess, "spawn").and.returnValue(sweep);
+      child.kill.and.callFake(() => {
+        child.exit(null, "SIGKILL");
+        return true;
+      });
+
+      const termination = onPlatform("win32", () => killProcessTree(child));
+      sweep.exitCode = 0;
+      sweep.emit("close", 0, null);
+      await window.flushMicrotasks();
+      expect(child.kill).not.toHaveBeenCalled();
+      window.advanceClock(PROCESS_TREE_EXIT_GRACE_MS);
+      await termination;
+      expect(child.kill).toHaveBeenCalledOnceWith("SIGKILL");
     });
 
     it("joins concurrent termination calls", async () => {
@@ -401,7 +429,7 @@ describe("kernel launcher", () => {
       });
 
       const first = onPlatform("linux", () => killProcessTree(child));
-      const second = killProcessTree(child);
+      const second = onPlatform("linux", () => killProcessTree(child));
 
       expect(second).toBe(first);
       await first;
@@ -419,17 +447,29 @@ describe("kernel launcher", () => {
       expect(child.kill).not.toHaveBeenCalled();
     });
 
+    it("releases a failed kernel launch that never acquired a PID", async () => {
+      const child = fakeProcess(null);
+      const spawnProcess = spyOn(ChildProcess, "spawn");
+      const termination = onPlatform("win32", () => killProcessTree(child));
+      child.emit("error", new Error("spawn failed"));
+      await termination;
+      expect(spawnProcess).not.toHaveBeenCalled();
+      expect(child.kill).not.toHaveBeenCalled();
+    });
+
     it("does not kill the parent after it exits while taskkill is running", async () => {
       const child = fakeProcess();
       const sweep = fakeProcess();
       spyOn(ChildProcess, "spawn").and.returnValue(sweep);
 
       let settled = false;
-      const termination = onPlatform("win32", () => killProcessTree(child)).then(() => {
+      const termination = onPlatform("win32", () => killProcessTree(child));
+      termination.then(() => {
         settled = true;
       });
       child.exit(0);
-      await Promise.resolve();
+      expect(onPlatform("win32", () => killProcessTree(child))).toBe(termination);
+      await window.flushMicrotasks();
       expect(settled).toBe(false);
       sweep.exitCode = 0;
       sweep.emit("close", 0, null);
@@ -450,12 +490,38 @@ describe("kernel launcher", () => {
       });
       window.advanceClock(PROCESS_TREE_KILL_TIMEOUT_MS);
       sweep.emit("close", null, "SIGTERM");
+      await window.flushMicrotasks();
       window.advanceClock(PROCESS_TREE_EXIT_GRACE_MS);
       await termination.catch(() => {});
 
-      expect(sweep.kill).toHaveBeenCalledOnceWith();
-      expect(child.kill).toHaveBeenCalledOnceWith();
+      expect(sweep.kill).toHaveBeenCalledOnceWith("SIGKILL");
+      expect(child.kill).toHaveBeenCalledOnceWith("SIGKILL");
       expect(rejection?.message).toContain("did not terminate");
+    });
+
+    it("allows another cleanup attempt after a failed restart barrier", async () => {
+      const child = fakeProcess();
+      const failed = onPlatform("linux", () => killProcessTree(child));
+      window.advanceClock(PROCESS_TREE_EXIT_GRACE_MS);
+      await expectAsync(failed).toBeRejectedWithError(/did not terminate/);
+
+      const retry = onPlatform("linux", () => killProcessTree(child));
+      expect(retry).not.toBe(failed);
+      expect(child.kill).toHaveBeenCalledTimes(2);
+      child.exit(null, "SIGKILL");
+      await retry;
+      expect(child.listenerCount("exit")).toBe(0);
+    });
+
+    it("recognizes a late kernel exit without signalling the old PID again", async () => {
+      const child = fakeProcess();
+      const failed = onPlatform("linux", () => killProcessTree(child));
+      window.advanceClock(PROCESS_TREE_EXIT_GRACE_MS);
+      await expectAsync(failed).toBeRejectedWithError(/did not terminate/);
+
+      child.exit(null, "SIGKILL");
+      await onPlatform("linux", () => killProcessTree(child));
+      expect(child.kill).toHaveBeenCalledTimes(1);
     });
 
     it("falls back when taskkill cannot be started", async () => {
@@ -471,7 +537,7 @@ describe("kernel launcher", () => {
       sweep.emit("error", new Error("taskkill unavailable"));
       await termination;
 
-      expect(child.kill).toHaveBeenCalledOnceWith();
+      expect(child.kill).toHaveBeenCalledOnceWith("SIGKILL");
     });
 
     it("falls back when spawning taskkill throws synchronously", async () => {
@@ -483,7 +549,7 @@ describe("kernel launcher", () => {
       });
 
       await onPlatform("win32", () => killProcessTree(child));
-      expect(child.kill).toHaveBeenCalledOnceWith();
+      expect(child.kill).toHaveBeenCalledOnceWith("SIGKILL");
     });
   });
 });

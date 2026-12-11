@@ -1,5 +1,8 @@
+const childProcess = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
+const net = require("node:net");
 const { PassThrough } = require("node:stream");
 const { Disposable, Emitter } = require("lumine");
 
@@ -377,7 +380,87 @@ describe("local connection generation resource ownership", () => {
     expect(process.stderr.listeners("data")).toEqual(original.stderr);
     expect(kernel._launchFreshGeneration).not.toHaveBeenCalled();
     expect(removedFiles).not.toContain("surviving-old.json");
+
+    kernel._killProcessTree.and.resolveTo({ exited: true, verified: true, error: null });
+    kernel._launchFreshGeneration.and.resolveTo(generation(child(200), "retry.json"));
+    expect(await kernel.restart()).toBe(true);
+    expect(kernel._killProcessTree).toHaveBeenCalledTimes(2);
+    expect(removedFiles).toContain("surviving-old.json");
   });
+
+  it("allows replacement after the kernel exited gracefully before a sweep", async () => {
+    const process = child(100);
+    process.exitCode = 0;
+    process.kill = jasmine.createSpy("must not signal an exited launcher");
+    kernel.kernelProcess = process;
+    kernel._killProcessTree = ZMQKernel.prototype._killProcessTree;
+    kernel._launchFreshGeneration = async () => generation(child(200), "fresh.json");
+
+    expect(await kernel.restart()).toBe(true);
+    expect(process.kill).not.toHaveBeenCalled();
+    expect(kernel.kernelProcess.pid).toBe(200);
+  });
+
+  if (process.platform === "win32") {
+    it("blocks restart after a failed sweep leaves the kernel alive behind its launcher", async () => {
+      jasmine.useRealClock();
+      const pipe = "\\\\.\\pipe\\lumine-kernel-" + randomUUID();
+      const server = net.createServer();
+      const signal = AbortSignal.timeout(10000);
+      let launcher, peer;
+      try {
+        server.listen(pipe);
+        await once(server, "listening", { signal });
+        const connected = once(server, "connection", { signal });
+        // The kernel echoes on its own pipe even after its launcher dies.
+        // Closing the peer releases it without using a potentially stale PID.
+        const descendant = [
+          "const socket = require('node:net').connect(process.argv[1]);",
+          "socket.on('data', data => socket.write(data));",
+          "setTimeout(() => process.exit(1), 12000).unref();",
+        ].join("\n");
+        const shim = [
+          "require('node:child_process').spawn(process.execPath, ['-e', ...process.argv.slice(1)],",
+          "  { detached: true, windowsHide: true, stdio: 'ignore' });",
+        ].join("\n");
+        launcher = childProcess.spawn(process.execPath, ["-e", shim, descendant, pipe], {
+          stdio: "ignore",
+          windowsHide: true,
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        });
+        [peer] = await connected;
+        const sweep = spyOn(childProcess, "spawn").and.throwError("taskkill unavailable");
+        kernel._killProcessTree = ZMQKernel.prototype._killProcessTree;
+        kernel.kernelProcess = launcher;
+        kernel.connectionFile = "unverified.json";
+        kernel._launchFreshGeneration = jasmine.createSpy("must not launch replacement");
+
+        expect(await kernel.restart()).toBe(false);
+        expect(launcher.exitCode !== null || launcher.signalCode !== null).toBe(true);
+        const response = once(peer, "data", { signal });
+        peer.write("x");
+        expect((await response)[0].toString()).toBe("x");
+        expect(await kernel.restart()).toBe(false);
+        expect(kernel.lifecycle).toBe("unresponsive");
+        expect(kernel.kernelProcess).toBe(launcher);
+        expect(kernel._launchFreshGeneration).not.toHaveBeenCalled();
+        expect(removedFiles).not.toContain("unverified.json");
+
+        kernel._destroyed = true;
+        await owner.destroy(false, Promise.resolve(), true);
+        expect(removedFiles).toContain("unverified.json");
+        expect(owner.retiringProcesses.size).toBe(0);
+        expect(sweep).toHaveBeenCalledTimes(1);
+        expect(sweep.calls.first().args[0]).toBe("taskkill");
+      } finally {
+        peer?.destroy();
+        server.close();
+        if (launcher && launcher.exitCode === null && launcher.signalCode === null) {
+          launcher.kill("SIGKILL");
+        }
+      }
+    }, 15000);
+  }
 
   it("publishes one shutdown latch before reentrant cleanup and refuses a restart", async () => {
     kernel.lifecycle = "unresponsive";
