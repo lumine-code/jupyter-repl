@@ -78,6 +78,74 @@ describe("restoring the Output Area pane", () => {
     expect(main.deserializeOutputPane()).toBe(restored);
   });
 
+  it("adopts a mounted output by URI and retires it without scanning or reclosing the pane", () => {
+    const workspace = lumine.workspace;
+    const item = new OutputPane(store);
+    const pane = workspace.getRightDock().getActivePane();
+    pane.addItem(item);
+    main.activate();
+    const scan = spyOn(workspace, "getPaneItems").and.callThrough();
+    const lookup = spyOn(workspace, "getPaneItemForURI").and.callThrough();
+    const close = spyOn(pane, "destroyItem").and.callThrough();
+    expect(main.deserializeOutputPane()).toBe(item);
+    expect(main.getOutputPane()).toBe(item);
+    expect(lookup).toHaveBeenCalledOnceWith(item.getURI());
+    const all = spyOn(workspace, "getPaneItemsForURI").and.callThrough();
+    main.deactivate();
+    expect(all).toHaveBeenCalledOnceWith(item.getURI());
+    expect(scan).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(item.isDestroyed()).toBeTrue();
+    expect(pane.hasItem(item)).toBeFalse();
+  });
+
+  it("does not revive a pane through a retained opener or a close listener during teardown", () => {
+    const register = spyOn(lumine.workspace, "addOpener").and.callThrough();
+    main.activate();
+    const open = register.calls.mostRecent().args[0];
+    const item = main.getOutputPane();
+    const replacement = jasmine.createSpy("replacement");
+    item.onDidDestroy(() => replacement(main.getOutputPane()));
+    main.deactivate();
+    expect(replacement).toHaveBeenCalledOnceWith(undefined);
+    expect(open(item.getURI())).toBeUndefined();
+    expect(item.isDestroyed()).toBeTrue();
+  });
+
+  it("retains the replacement kernel subscription when hiding reenters the output area", () => {
+    const { Emitter } = require("lumine");
+    const OutputStore = require("../lib/store/output");
+    const events = new Emitter();
+    const session = {
+      kernel: { outputStore: new OutputStore() },
+      onDidChangeCurrentKernel: (callback) => events.on("changed", callback),
+    };
+    const old = session.kernel;
+    const next = { outputStore: new OutputStore() };
+    const item = new OutputPane(session);
+    const setting = "jupyter-repl.outputAreaDock";
+    const previous = lumine.config.get(setting);
+    try {
+      lumine.config.set(setting, false);
+      lumine.workspace.getRightDock().getActivePane().addItem(item);
+      const hide = spyOn(lumine.workspace, "hide").and.callFake(() => {
+        session.kernel = next;
+        events.emit("changed");
+      });
+      session.kernel = null;
+      events.emit("changed");
+      expect(hide).toHaveBeenCalledOnceWith(item);
+      expect(old.outputStore.emitter.listenerCountForEventName("did-update")).toBe(0);
+      expect(next.outputStore.emitter.listenerCountForEventName("did-update")).toBe(1);
+      item.destroy();
+      expect(next.outputStore.emitter.listenerCountForEventName("did-update")).toBe(0);
+    } finally {
+      item.destroy();
+      events.dispose();
+      lumine.config.set(setting, previous);
+    }
+  });
+
   it("toggles the same restored item without destroying it", () => {
     const restored = main.deserializeOutputPane();
     const dock = lumine.workspace.getRightDock();

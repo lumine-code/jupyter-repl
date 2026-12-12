@@ -231,6 +231,35 @@ describe("the shared result pipeline", () => {
     }
   });
 
+  it("leaves a dock hidden between cells while retaining the batch output store", async () => {
+    const workspace = lumine.workspace;
+    const pane = require("../lib/main").getOutputPane();
+    const dock = workspace.getRightDock();
+    workspace.showDockItem.and.callThrough();
+    editor.setText("first()\nsecond()");
+    kernel.execute.and.callFake((code, receive) => {
+      if (code === "first()") dock.hide();
+      receive({ output_type: "stream", name: "stdout", text: code });
+      receive({ data: "ok", stream: "status" });
+      receive({ output_type: "status", execution_state: "idle" });
+    });
+    try {
+      const outcome = await result.createResultBatch({ editor, kernel, markers }, [
+        { code: "first()", cellType: "code", row: 0 },
+        { code: "second()", cellType: "code", row: 1 },
+      ]);
+      expect(outcome.success).toBeTrue();
+      expect(workspace.showDockItem).toHaveBeenCalledOnceWith(pane);
+      expect(dock.isContentVisible()).toBeFalse();
+      expect(kernel.outputStore.outputs.map((output) => output.text)).toEqual([
+        "first()",
+        "second()",
+      ]);
+    } finally {
+      pane.destroy();
+    }
+  });
+
   it("retains duration when both terminal messages arrive before execute returns", async () => {
     let now = 100;
     spyOn(Date, "now").and.callFake(() => now);

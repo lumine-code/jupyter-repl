@@ -38,6 +38,7 @@ describe("the output service bootstrap", () => {
           return { consumeSuggestionList() {} };
         if (request === "node:path") return path;
         if (request === "./kernel-availability") return require("../lib/kernel-availability");
+        if (request === "./output-dock") return require("../lib/output-dock");
         if (request === "./output-accumulator") return factory;
         if (request === "./output-service") {
           rendererLoads++;

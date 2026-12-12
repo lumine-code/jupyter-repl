@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable } = require("lumine");
-const { OUTPUT_AREA_URI } = require("../utils");
+const { OUTPUT_AREA_URI } = require("../output-dock");
 const { renderEmptyMessage } = require("./empty-message");
 const { getOutputPlainText } = require("../output-utils");
 
@@ -37,15 +37,24 @@ class OutputArea {
   // Output belongs to a kernel, so the subscription moves whenever the store
   // reports a different one.
   watchCurrentKernel() {
+    if (this.disposables.disposed) return;
     this.outputSubscription?.dispose();
     const kernel = this.kernel;
-    if (this.previousKernel && !kernel && !lumine.config.get("jupyter-repl.outputAreaDock")) {
-      lumine.workspace.hide(OUTPUT_AREA_URI);
-    }
+    const hide =
+      this.previousKernel && !kernel && !lumine.config.get("jupyter-repl.outputAreaDock");
     this.previousKernel = kernel;
     const outputStore = kernel?.outputStore;
-    this.outputSubscription = outputStore ? outputStore.onDidUpdate(() => etch.update(this)) : null;
+    this.outputSubscription = outputStore
+      ? outputStore.onDidUpdate(() => {
+          if (!this.disposables.disposed && this.previousKernel === kernel) etch.update(this);
+        })
+      : null;
     etch.update(this);
+    if (hide) {
+      // Hiding the dock may synchronously change the kernel or close this view.
+      const item = lumine.workspace.getPaneItemForURI(OUTPUT_AREA_URI);
+      if (item?.component === this) lumine.workspace.hide(item);
+    }
   }
 
   setHistory = () => {
@@ -139,6 +148,7 @@ class OutputArea {
   }
 
   destroy() {
+    if (this.disposables.disposed) return;
     this.outputSubscription?.dispose();
     this.disposables.dispose();
     // destroySync, not destroy: etch defers an ordinary destroy to the next

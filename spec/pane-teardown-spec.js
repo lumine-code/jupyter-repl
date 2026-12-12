@@ -49,4 +49,26 @@ describe("BasePane teardown", () => {
 
     expect(called).toBe(1);
   });
+
+  it("removes the tab and all subscriptions even when the view fails to clean up", () => {
+    const fault = new Error("failed view cleanup");
+    const onDispose = jasmine.createSpy("onDispose");
+    const item = newPane({
+      component: {
+        element: document.createElement("div"),
+        destroy: () => {
+          throw fault;
+        },
+      },
+      onDispose,
+    });
+    const pane = lumine.workspace.getBottomDock().getActivePane();
+    pane.addItem(item);
+    expect(() => item.destroy()).toThrow(fault);
+    expect(item.isDestroyed()).toBeTrue();
+    expect(pane.hasItem(item)).toBeFalse();
+    expect(item.emitter.disposed).toBeTrue();
+    item.destroy();
+    expect(onDispose).toHaveBeenCalledTimes(1);
+  });
 });
