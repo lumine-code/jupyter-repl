@@ -19,6 +19,22 @@ describe("source analysis keeps the execution's kernel context", () => {
 
   afterEach(() => editor.destroy());
 
+  it("drops delayed cell descriptors before reading a closed editor", async () => {
+    const gate = Promise.withResolvers();
+    const range = editor.getBuffer().getRange();
+    const cells = {
+      getCellDescriptors: () => gate.promise,
+      getExecutionBlocks: jasmine.createSpy("blocks"),
+      getCell: jasmine.createSpy("cell"),
+    };
+    const pending = source.inlineBlocks(editor, 0, editor.getLastBufferRow(), () => cells);
+    editor.destroy();
+    gate.resolve([{ range, cellType: "code" }]);
+    expect(await pending).toEqual([]);
+    expect(cells.getCell).not.toHaveBeenCalled();
+    expect(cells.getExecutionBlocks).not.toHaveBeenCalled();
+  });
+
   function pendingCells() {
     let resume;
     let entered;

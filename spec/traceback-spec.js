@@ -48,6 +48,20 @@ describe("traceback navigation", () => {
     sourceBuffers = [];
   });
 
+  it("rejects links after a round-trip rename or a buffer swap at the same text revision", () => {
+    const editor = sourceEditor(() => "run()");
+    const buffer = editor.getBuffer();
+    const original = captureSource(editor, "run()", 0);
+    buffer.setPath(require("node:path").join(lumine.getConfigDirPath(), "moved.py"));
+    buffer.setPath(null);
+    expect(rangeFor(original, { line: 1 })).toBeNull();
+    const swapped = captureSource(editor, "run()", 0);
+    const other = sourceEditor(() => "run()").getBuffer();
+    expect(other.getTextRevision()).toBe(buffer.getTextRevision());
+    editor.getBuffer = () => other;
+    expect(rangeFor(swapped, { line: 1 })).toBeNull();
+  });
+
   it("recognizes ANSI IPython frames and classic quoted Windows paths", () => {
     const parts = parseTraceback(
       '\u001b[32mCell In[17], line 2\u001b[0m\n    1/0\n  File "C:\\work\\a b.py", line 9, in f\n    f()\nZeroDivisionError: division by zero',

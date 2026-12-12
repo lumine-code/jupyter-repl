@@ -86,6 +86,48 @@ describe("the explicit jupyter.execution service", () => {
     expect(batch.calls.mostRecent().args[1].length).toBe(2);
   });
 
+  it("refuses an edit before acceptance even when the same text is restored", async () => {
+    const dispatch = spyOn(result, "createResultAsync");
+    const pending = execution.execute({ editor, blocks: [block()] });
+    const original = editor.getText();
+    editor.setText("replacement()");
+    editor.setText(original);
+    const receipt = await pending;
+    expect(receipt.accepted).toBeFalse();
+    expect((await receipt.done).status).toBe("unavailable");
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("allows run-and-move to append its own newline without invalidating the source", async () => {
+    spyOn(result, "createResultAsync").and.resolveTo({ status: "ok", success: true });
+    const receipt = await execution.execute({
+      editor,
+      blocks: [block("third()", 2)],
+      moveDown: true,
+    });
+    expect((await receipt.done).status).toBe("ok");
+    expect(editor.getLastBufferRow()).toBe(3);
+  });
+
+  it("stops a batch when the first reply arrives after the source changed", async () => {
+    const sent = [];
+    fakeKernel.setLastOutputStore = jasmine.createSpy("bind result output");
+    fakeKernel.execute = (code, reply) => {
+      sent.push(code);
+      editor.setText("replacement()");
+      reply({ data: "ok", stream: "status" });
+      reply({ output_type: "status", execution_state: "idle" });
+    };
+    require("./helpers/session").wrapSession(fakeKernel);
+    const receipt = await execution.execute({ editor, blocks: [block(), block("second()", 1)] });
+    const outcome = await receipt.done;
+    expect(fakeKernel.setLastOutputStore).toHaveBeenCalledTimes(1);
+    expect(outcome.status).toBe("cancelled");
+    expect(sent).toEqual(["first()"]);
+    expect(outcome.results.map((entry) => entry.status)).toEqual(["ok"]);
+    expect(store.markersMapping.get(editor.id).markers.size).toBe(0);
+  });
+
   it("preserves unknown execution outcome metadata through the facade receipt", async () => {
     const terminal = {
       status: "unknown",

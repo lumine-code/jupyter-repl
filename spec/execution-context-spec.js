@@ -54,6 +54,30 @@ describe("editor kernel resolution", () => {
     path = "other.py";
     expect(context.isCurrent()).toBeFalse();
   });
+
+  it("retires selection analysis after a round-trip rename or a restart of the same kernel", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    const buffer = editor.getBuffer();
+    const session = { generation: 1 };
+    const kernel = { getPluginWrapper: () => session };
+    const grammar = { scopeName: "source.python", name: "Python" };
+    spyOn(editor, "getGrammar").and.returnValue(grammar);
+    const store = { editor, grammar, kernel, markersMapping: new Map() };
+    const capture = () => captureEditorContext(store, editor, { grammar, trackSelections: true });
+    try {
+      const source = await capture();
+      expect(source.isCurrent()).toBeTrue();
+      buffer.setPath(require("node:path").join(lumine.getConfigDirPath(), "moved.py"));
+      buffer.setPath(null);
+      expect(source.isCurrent()).toBeFalse();
+      const prepared = await capture();
+      expect(prepared.isCurrent()).toBeTrue();
+      session.generation++;
+      expect(prepared.isCurrent()).toBeFalse();
+    } finally {
+      editor.destroy();
+    }
+  });
 });
 
 describe("worker execution grammar", () => {
