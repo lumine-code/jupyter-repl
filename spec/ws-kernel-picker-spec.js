@@ -77,6 +77,8 @@ describe("ws-kernel-picker modal flow", () => {
     await confirmItem(picker.authList, "token");
 
     expect(picker.credentialDialogHost.isVisible()).toBeTruthy();
+    expect(picker.credentialDialog.getInfoMessage()).toBe("Token for local");
+    expect(picker.credentialDialog.getPlaceholderText()).toBe("");
     expect(lumine.workspace.getModalTrail()).toEqual(["Gateways", "Authentication", "Token"]);
     picker.credentialDialog.getQueryEditor().setText("secret");
     expect(picker.credentialDialog.getQueryEditor().element.style.webkitTextSecurity).toBe("disc");
