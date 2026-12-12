@@ -129,6 +129,16 @@ describe("source assistance in the addressed editor's session", () => {
       signal,
     });
 
+  it("resolves a pane editor and an attached panel input without enumerating other tabs", () => {
+    jasmine.attachToDOM(lumine.workspace.getElement());
+    lumine.workspace.showDockItem(panel);
+    const provider = main.provideJupyterKernel();
+    const scan = spyOn(lumine.workspace, "getPaneItems").and.callThrough();
+    expect(provider.getKernelForEditor(editor)).toBe(first.getPluginWrapper());
+    expect(provider.getKernelForEditor(expression)).toBe(second.getPluginWrapper());
+    expect(scan).not.toHaveBeenCalled();
+  });
+
   for (const centerHasKernel of [true, false]) {
     it(`uses the panel's session while the center ${centerHasKernel ? "has another" : "has no"} kernel`, async () => {
       if (!centerHasKernel) first.destroy();

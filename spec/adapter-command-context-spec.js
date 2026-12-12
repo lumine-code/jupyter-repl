@@ -157,6 +157,14 @@ describe("adapter command ownership", () => {
     expect(capture(getAdapters, integration, foreign)).toBeNull();
   });
 
+  it("checks only the addressed pane editor when the active notebook does not own it", () => {
+    const ordinary = { id: 501, element: document.createElement("div") };
+    spyOn(lumine.workspace, "getTextEditorForId").and.returnValue(ordinary);
+    expect(capture(getAdapters, integration, ordinary)).toBeNull();
+    expect(lumine.workspace.getPaneItems).not.toHaveBeenCalled();
+    expect(provider.getAdapterForItem).toHaveBeenCalledOnceWith(ordinary);
+  });
+
   it("revokes detached providers and reaches a replacement only through the live getter", () => {
     const scope = capture(getAdapters, integration, panes[0].targets.get("a-first").editor);
     const originalActiveCalls = provider.getActiveAdapter.calls.count();

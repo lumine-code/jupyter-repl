@@ -162,6 +162,7 @@ describe("kernel startup invocation ownership", () => {
     try {
       expect(provider.getKernelForEditor(editor)).toBe(publicSession);
       expect(embedded).toHaveBeenCalledWith(editor);
+      expect(lumine.workspace.getPaneItems).not.toHaveBeenCalled();
     } finally {
       events.dispose();
     }

@@ -61,7 +61,9 @@ describe("kernel source navigation through hyperclick", () => {
 
   it("uses the pointed editor's existing kernel and opens a freshly resolved source", async () => {
     store.kernel = { language: "python", executionState: "idle" };
+    const lookup = spyOn(lumine.workspace, "getTextEditorsForPath").and.callThrough();
     const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
+    expect(lookup).toHaveBeenCalledWith(filename, { exact: true });
     expect(query.calls.argsFor(0)[0]).toBe(session);
     expect(suggestion.range).toEqual(range());
     const latest = { ...source(), filename: path.join(__dirname, "rebound-target.py") };
@@ -412,22 +414,26 @@ describe("kernel source navigation through hyperclick", () => {
 
   it("uses the notebook adapter's binding and guarded source link", async () => {
     store.kernelMapping.clear();
+    // The notebook cell is an embedded editor, separate from the open pane editor.
+    target.setGrammar(editor.getGrammar());
+    target.setText("alias");
     const open = jasmine.createSpy("open runtime cell").and.resolveTo(true);
     const adapter = {
-      getElement: () => ({ contains: (element) => element === lumine.views.getView(editor) }),
+      getElement: () => item.element,
       resolveSourceFrame: jasmine.createSpy("resolve source").and.returnValue({ open }),
     };
     const item = {
-      element: { contains: (element) => element === editor.element },
+      element: document.createElement("div"),
       isDestroyed: () => false,
     };
+    item.element.appendChild(target.element);
     spyOn(lumine.workspace, "getPaneItems").and.returnValue([item]);
     context.getAdapterServices = () => [{ getAdapterForItem: () => adapter }];
     provider.dispose();
     provider = require("../lib/services/provided/hyperclick").createHyperclickProvider(context);
     spyOn(require("../lib/adapter-integration"), "getKernelForAdapter").and.returnValue(kernel);
     query.and.resolveTo({ filename: "<ipython-input-7-hash>", line: 2, executionCount: 7 });
-    const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
+    const suggestion = await provider.getSuggestionForWord(target, "alias", range());
     await suggestion.callback();
     expect(open).toHaveBeenCalled();
     const [frame, queriedKernel] = adapter.resolveSourceFrame.calls.mostRecent().args;

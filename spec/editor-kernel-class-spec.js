@@ -111,4 +111,45 @@ describe("the jupyter-kernel editor class", () => {
 
     expect(editor.element.classList.contains("jupyter-kernel")).toBe(false);
   });
+
+  it("updates every matching split without visiting unrelated editors", async () => {
+    const other = await openEditor(write("other.py"));
+    const editor = await openEditor(write("shared.py"));
+    const split = editor.copy();
+    editors.push(split);
+    lumine.workspace.paneForItem(editor).splitRight({ activate: false }).addItem(split);
+    const key = editor.getPath();
+    const kernel = startKernelFor(key);
+    store.kernelMapping.set(key, new Map([[kernel.grammar.name, kernel]]));
+    const lookup = spyOn(lumine.workspace, "getTextEditorsForPath").and.callThrough();
+    const scan = spyOn(lumine.workspace, "getTextEditors").and.callThrough();
+    const unrelated = spyOn(other, "getElement").and.callThrough();
+    store._emitKernelsChanged();
+    expect(lookup).toHaveBeenCalledWith(key, { exact: true });
+    expect(editor.element.classList.contains("jupyter-kernel")).toBeTrue();
+    expect(split.element.classList.contains("jupyter-kernel")).toBeTrue();
+    store.kernelMapping.delete(key);
+    store._emitKernelsChanged();
+    expect(editor.element.classList.contains("jupyter-kernel")).toBeFalse();
+    expect(split.element.classList.contains("jupyter-kernel")).toBeFalse();
+    expect(scan).not.toHaveBeenCalled();
+    expect(unrelated).not.toHaveBeenCalled();
+  });
+
+  it("marks the specific untitled editor and follows its first save", async () => {
+    const editor = await openEditor();
+    const split = editor.copy();
+    editors.push(split);
+    lumine.workspace.paneForItem(editor).splitRight({ activate: false }).addItem(split);
+    const lookup = spyOn(lumine.workspace, "getTextEditorForId").and.callThrough();
+    startKernelFor(`Unsaved Editor ${editor.id}`);
+    store._emitKernelsChanged();
+    expect(lookup).toHaveBeenCalledWith(String(editor.id));
+    expect(editor.element.classList.contains("jupyter-kernel")).toBeTrue();
+    expect(split.element.classList.contains("jupyter-kernel")).toBeFalse();
+    store.updateEditor(editor);
+    editor.getBuffer().setPath(write("saved.py"));
+    expect(editor.element.classList.contains("jupyter-kernel")).toBeTrue();
+    expect(split.element.classList.contains("jupyter-kernel")).toBeTrue();
+  });
 });

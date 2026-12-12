@@ -613,6 +613,17 @@ describe("notebook adapter kernel integration", () => {
     second.owner.destroy();
   });
 
+  it("rechecks the original notebook before looking for another presentation", async () => {
+    const { adapter, paneItem } = makeAdapter();
+    const service = { getAdapterForItem: (item) => (item === paneItem ? adapter : null) };
+    const context = adapterIntegration.captureAdapterKernelContext([service], adapter);
+    const scan = spyOn(lumine.workspace, "getPaneItems").and.callThrough();
+    const kernel = fakeKernel({ name: "python3", display_name: "Python", language: "python" });
+    expect(await adapterIntegration.bindAdapterKernel(context, kernel, { owned: true })).toBeTrue();
+    expect(store.kernelMapping.get(adapter.getPath())).toBe(kernel);
+    expect(scan).not.toHaveBeenCalled();
+  });
+
   it("refreshes a pending bind onto a surviving split of the same document", async () => {
     const staleEditor = makeEditor(25);
     const liveEditor = makeEditor(26);
