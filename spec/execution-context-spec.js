@@ -26,6 +26,34 @@ describe("editor kernel resolution", () => {
     expect(kernelForEditor(editor, store, python)).toBe(original);
     expect(kernelForEditor(editor, store)).toBe(other);
   });
+
+  it("invalidates the source if its editor starts returning a different buffer", async () => {
+    const grammar = { name: "Python", scopeName: "source.python" };
+    const mode = {};
+    let buffer = { getLanguageMode: () => mode };
+    const editor = {
+      getBuffer: () => buffer,
+      getGrammar: () => grammar,
+      getPath: () => "source.py",
+    };
+    const store = { editor, grammar, kernel: {}, markersMapping: new Map() };
+    const context = await captureEditorContext(store, editor, { grammar });
+    expect(context.isCurrent()).toBeTrue();
+    buffer = { getLanguageMode: () => mode };
+    expect(context.isCurrent()).toBeFalse();
+  });
+
+  it("binds a kernel-less editor to the first path acquired while preparing", async () => {
+    const grammar = { name: "Python", scopeName: "source.python" };
+    let path = null;
+    const editor = { id: 1, getGrammar: () => grammar, getPath: () => path };
+    const store = { editor, grammar, kernel: null, markersMapping: new Map() };
+    const context = await captureEditorContext(store, editor, { grammar });
+    path = "first.py";
+    expect(context.isCurrent()).toBeTrue();
+    path = "other.py";
+    expect(context.isCurrent()).toBeFalse();
+  });
 });
 
 describe("worker execution grammar", () => {
@@ -60,8 +88,10 @@ describe("worker execution grammar", () => {
 
   it("selects the embedded kernel before offscreen paint is available", async () => {
     const kernel = {};
+    const presentationGrammar = spyOn(store, "getEmbeddedGrammar").and.callThrough();
     store.kernelMapping.set(`Unsaved Editor ${editor.id}`, new Map([[python.name, kernel]]));
     const context = await captureEditorContext(store, editor);
+    expect(presentationGrammar).not.toHaveBeenCalled();
     expect(context.grammar).toBe(python);
     expect(context.kernel).toBe(kernel);
     expect(context.isCurrent()).toBeTrue();
@@ -83,6 +113,28 @@ describe("worker execution grammar", () => {
     const pending = captureEditorContext(store, editor);
     editor.setCursorBufferPosition([0, 0]);
     release();
+    expect(await pending).toBeNull();
+  });
+
+  it("discards Python scopes after the same selection reverses into Markdown", async () => {
+    editor.setSelectedBufferRange(
+      [
+        [0, 0],
+        [401, 3],
+      ],
+      { reversed: false, autoscroll: false },
+    );
+    const range = editor.getSelectedBufferRange();
+    const held = Promise.withResolvers();
+    const lookup = spyOn(editor, "getScopeDescriptorsForBufferPositions").and.returnValue(
+      held.promise,
+    );
+    const pending = captureEditorContext(store, editor);
+    expect(lookup.calls.first().args[0][0].toArray()).toEqual([401, 3]);
+    editor.getLastSelection().setBufferRange(range, { reversed: true, autoscroll: false });
+    expect(editor.getSelectedBufferRange().isEqual(range)).toBeTrue();
+    expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 0]);
+    held.resolve([{ getScopesArray: () => ["source.gfm", "source.python"] }]);
     expect(await pending).toBeNull();
   });
 });

@@ -127,6 +127,62 @@ describe("run command context", () => {
     expect(secondKernel.outputStore.clear).not.toHaveBeenCalled();
   });
 
+  it("abandons the whole batch when a secondary selection changes during preparation", async () => {
+    first.setSelectedBufferRanges([
+      [
+        [0, 0],
+        [0, 7],
+      ],
+      [
+        [1, 0],
+        [1, 6],
+      ],
+    ]);
+    const cursor = first.getCursorBufferPosition();
+    const prepared = Promise.withResolvers();
+    const started = Promise.withResolvers();
+    const plan = jasmine.createSpy("prepare selection").and.callFake(() => {
+      started.resolve();
+      return prepared.promise;
+    });
+    cells = main.consumeJupyterCells({ getCellDescriptors: () => [], getExecutionBlocks: plan });
+    const single = spyOn(result, "createResultAsync");
+    const batch = spyOn(result, "createResultBatch");
+
+    const pending = main.run(false, { target: first.element });
+    await started.promise;
+    first.getSelections()[0].setBufferRange([
+      [0, 1],
+      [0, 7],
+    ]);
+    expect(first.getCursorBufferPosition().isEqual(cursor)).toBeTrue();
+    prepared.resolve([{ code: "first()", row: 0, cellType: "code" }]);
+    await pending;
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(single).not.toHaveBeenCalled();
+    expect(batch).not.toHaveBeenCalled();
+  });
+
+  it("prepares ordered selections once and allows run-and-move-down to move the cursor", async () => {
+    first.setSelectedBufferRanges([
+      [
+        [0, 0],
+        [0, 7],
+      ],
+      [
+        [1, 0],
+        [1, 6],
+      ],
+    ]);
+    const capture = spyOn(first, "captureSelectionState").and.callThrough();
+    const batch = spyOn(result, "createResultBatch").and.resolveTo({ status: "ok", success: true });
+    const receipt = await main.run(true, { target: first.element });
+    expect((await receipt.done).status).toBe("ok");
+    expect(batch.calls.first().args[1].map(({ code }) => code)).toEqual(["first()", "next()"]);
+    expect(first.getCursorBufferPosition().toArray()).toEqual([2, 0]);
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
   it("retires a prepared run if its editor changes kernel binding", async () => {
     let finish;
     first.setSelectedBufferRange([
@@ -181,6 +237,31 @@ describe("run command context", () => {
     expect(start).toHaveBeenCalled();
     expect(start.calls.mostRecent().args[1]).toBe(first);
     expect(start.calls.mostRecent().args[2]).toBe(first.getPath());
+  });
+
+  it("retires a renamed source even when the sticky kernel binding stays the same", async () => {
+    const file = spyOn(first, "getPath").and.returnValue(path.join(process.cwd(), "original.txt"));
+    spyOnProperty(store, "kernel", "get").and.returnValue(firstKernel);
+    first.setSelectedBufferRange([
+      [0, 0],
+      [0, 7],
+    ]);
+    const started = Promise.withResolvers();
+    const held = Promise.withResolvers();
+    cells = main.consumeJupyterCells({
+      getCellDescriptors: () => [],
+      getExecutionBlocks: () => {
+        started.resolve();
+        return held.promise;
+      },
+    });
+    const run = spyOn(result, "createResultAsync");
+    const pending = main.run(false, { target: first.element });
+    await started.promise;
+    file.and.returnValue(path.join(process.cwd(), "renamed.txt"));
+    held.resolve([{ code: "first()", row: 0, cellType: "code" }]);
+    await pending;
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("retires a recalculation when its source changes during restart", async () => {

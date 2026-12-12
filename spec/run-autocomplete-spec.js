@@ -283,6 +283,25 @@ describe("Run autocomplete cancellation boundary", () => {
     expect(find.calls.mostRecent().args[2].kernel).toBe(bound);
   });
 
+  it("cancels stale notebook block analysis before moving the cursor or choosing a kernel", async () => {
+    const current = adapter();
+    const codeManager = require("../lib/code-manager");
+    const held = Promise.withResolvers();
+    const find = spyOn(codeManager, "findCodeBlock").and.returnValue(held.promise);
+    const move = spyOn(codeManager, "moveDown");
+    editor.setSelectedBufferRange([
+      [0, 0],
+      [0, 2],
+    ]);
+    const receipt = await notebookCommands(current).run(true, { target: editor.element });
+    expect(find).toHaveBeenCalled();
+    editor.setCursorBufferPosition([0, 1]);
+    held.resolve({ code: "a1", row: 0 });
+    expect((await receipt.done).status).toBe("cancelled");
+    expect(move).not.toHaveBeenCalled();
+    expect(calls).not.toContain("choose kernel");
+  });
+
   it("cancels an atomic recalculation request before waiting for restart", async () => {
     let finishRestart;
     const kernel = {
