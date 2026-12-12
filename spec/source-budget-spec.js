@@ -46,6 +46,50 @@ describe("Jupyter source budgets", () => {
     expect(editor.getTextInBufferRange).not.toHaveBeenCalled();
   });
 
+  it("finds the comment syntax column beyond a chunk without reading the whole row", () => {
+    const { TextBuffer } = require("lumine");
+    const parts = [" ".repeat(4096), "\t\u00a0code".padEnd(4096, "x")];
+    const buffer = new TextBuffer({ text: "\n\n\n" + parts.join("") });
+    const editor = {
+      getBuffer: () => buffer,
+      lineTextForBufferRow: jasmine.createSpy("full line").and.throwError("must not read"),
+    };
+    try {
+      const read = spyOn(buffer, "getTextInRange").and.callThrough();
+      expect(budget.readLineStart(editor, 3).column).toBe(4098);
+      expect(read).toHaveBeenCalledOnceWith([
+        [3, 0],
+        [3, 4096],
+      ]);
+    } finally {
+      buffer.destroy();
+    }
+  });
+
+  it("skips giant blank lines and leading indentation through the snapshot index", () => {
+    const { TextBuffer } = require("lumine");
+    let blank = TextBuffer.createTextSnapshot(" \t".repeat(16384));
+    while (blank.canMaterialize()) blank = blank.replace(blank.length, blank.length, blank);
+    let document = blank.replace(blank.length, blank.length, "\r\n");
+    document = document.replace(document.length, document.length, blank);
+    document = document.replace(document.length, document.length, "\u00a0print()");
+    const buffer = new TextBuffer({ text: document });
+    const editor = { getBuffer: () => buffer };
+    try {
+      const read = spyOn(buffer, "getTextInRange").and.callThrough();
+      const probe = spyOn(
+        Object.getPrototypeOf(document),
+        "trailingHorizontalWhitespace",
+      ).and.callThrough();
+      expect(budget.readLineStart(editor, 0).column).toBe(-1);
+      expect(budget.readLineStart(editor, 1).column).toBe(blank.length + 1);
+      expect(read.calls.count()).toBe(2);
+      expect(probe.calls.count()).toBeLessThan(100);
+    } finally {
+      buffer.destroy();
+    }
+  });
+
   it("rejects oversized direct kernel requests before registering or sending work", () => {
     const Kernel = require("../lib/kernel");
     const receiver = { _nextExecutionToken: 0, firstMiddlewareAdapter: {} };

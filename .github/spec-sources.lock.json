@@ -1,7 +1,7 @@
 {
-  "hyperclick": "e88682b47615a5ff0b413eb1084e1f134210fbe3",
+  "hyperclick": "ade2daa15b97ec3bf5d42ddb0c6a58ecd1250bcb",
   "image-editor": "08e868afb89a84fbf6e62cf244289768e1d766f9",
-  "jupyter-cells": "b68b4bb0ad95c8031ff2d70dabd0151617e7a565",
+  "jupyter-cells": "3618ee73a4fc50de59a8b725ad4a2f5ba7ff6f1d",
   "jupyter-explorer": "d1e859bff5b7365d10bac234ae9d2cc244c48565",
   "jupyter-inspector": "27c2fc1a47fbff51ad2734820d575aea6cf066d7",
   "jupyter-monitor": "0bd0678fa48f31dbab77c79635af75cbfce99bf3",
@@ -16,5 +16,5 @@
   "language-python": "6117512b35d59a3aa1cee2096b3f9eb596e84cce",
   "language-shellscript": "d966104ec92a468df85f84e032bfe0c34c9389c3",
   "language-text": "b0489ac08b1921fedda5a8d8b54023087865ad83",
-  "lumine": "8a3f138d446b6c7e7f7493c2751b47dc430cb2e6"
+  "lumine": "21ddbdeb8e8f87e50e91e4ae89b9f2edb36e2afa"
 }

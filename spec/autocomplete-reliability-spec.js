@@ -3,7 +3,7 @@ const { CompositeDisposable } = require("lumine");
 const { provideAutocomplete } = require("../lib/services/provided/autocomplete");
 
 describe("kernel autocomplete request lifetime", () => {
-  let store, provider, editor, code, position, replies;
+  let store, provider, editor, code, position, sent, replies;
 
   beforeEach(() => {
     spyOn(lumine.config, "get").and.callFake((key) => {
@@ -11,12 +11,13 @@ describe("kernel autocomplete request lifetime", () => {
       if (key === "jupyter-repl.showInspectorResultsInAutocomplete") return true;
       if (key === "autocomplete.minimumWordLength") return 1;
     });
+    sent = [];
     replies = [];
     code = "pr";
     position = { row: 0, column: 2 };
     editor = {
       isDestroyed: () => false,
-      getTextInBufferRange: () => code,
+      getTextInBufferRange: ([start, end]) => code.slice(start[1], end[1]),
       getCursorBufferPosition: () => position,
     };
     store = {
@@ -24,7 +25,10 @@ describe("kernel autocomplete request lifetime", () => {
       kernel: {
         language: "python",
         executionState: "idle",
-        complete: (_code, callback) => replies.push(callback),
+        complete: (source, callback) => {
+          sent.push(source);
+          replies.push(callback);
+        },
         inspect: (_code, _position, callback) => replies.push(callback),
       },
     };
@@ -53,6 +57,70 @@ describe("kernel autocomplete request lifetime", () => {
   it("discards a response after its source text changes", async () => {
     const pending = suggestions();
     code = "ab";
+    await Promise.resolve();
+    replies.at(-1)({ matches: ["print"], cursor_start: 0, cursor_end: 2 });
+    await expectAsync(pending).toBeResolvedTo(null);
+  });
+
+  it("checks a revisionless editor's text just once when the kernel replies", async () => {
+    const read = spyOn(editor, "getTextInBufferRange").and.callThrough();
+    const pending = suggestions();
+    await Promise.resolve();
+    replies.at(-1)({ matches: ["print"], cursor_start: 0, cursor_end: 2 });
+    expect((await pending)[0].text).toBe("print");
+    expect(read.calls.count()).toBe(2);
+  });
+
+  it("reads only a short suffix of a long line and keeps Unicode replacement boundaries", async () => {
+    const token = "pré😀";
+    code = "x".repeat(32_000) + " + " + token;
+    position = { row: 0, column: code.length };
+    const buffer = { getTextRevision: () => 1 };
+    editor.getBuffer = () => buffer;
+    const read = spyOn(editor, "getTextInBufferRange").and.callThrough();
+    const pending = suggestions();
+    await Promise.resolve();
+    expect(sent).toEqual([token]);
+    replies.at(-1)({ matches: ["pré😀fix"], cursor_start: 0, cursor_end: 4 });
+    expect((await pending)[0].replacementPrefix).toBe(token);
+    expect(read).toHaveBeenCalledOnceWith([
+      [0, code.length - 256],
+      [0, code.length],
+    ]);
+  });
+
+  it("keeps a PHP variable's initial dollar sign at the edge of a read window", async () => {
+    const token = "$" + "x".repeat(255);
+    code = "prefix" + token;
+    position = { row: 0, column: code.length };
+    store.kernel.language = "php";
+    const buffer = { getTextRevision: () => 1 };
+    editor.getBuffer = () => buffer;
+    const pending = suggestions();
+    await Promise.resolve();
+    expect(sent).toEqual([token]);
+    replies.at(-1)({ matches: [] });
+    await pending;
+  });
+
+  it("sends all text before the cursor for languages without a suffix rule", async () => {
+    code = "x = print + value!";
+    position = { row: 0, column: code.indexOf("!") };
+    store.kernel.language = "julia";
+    const buffer = { getTextRevision: () => 1 };
+    editor.getBuffer = () => buffer;
+    const pending = suggestions();
+    await Promise.resolve();
+    expect(sent).toEqual(["x = print + value"]);
+    replies.at(-1)({ matches: [] });
+    await pending;
+  });
+
+  it("discards a response when the editor switches to a buffer at the same revision", async () => {
+    let buffer = { getTextRevision: () => 1 };
+    editor.getBuffer = () => buffer;
+    const pending = suggestions();
+    buffer = { getTextRevision: () => 1 };
     await Promise.resolve();
     replies.at(-1)({ matches: ["print"], cursor_start: 0, cursor_end: 2 });
     await expectAsync(pending).toBeResolvedTo(null);

@@ -6,6 +6,107 @@ describe("KernelPicker capabilities", () => {
 
   afterEach(() => picker?.destroy());
 
+  it("updates a long magic comment from its prefix and length alone", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    picker = new KernelPicker([]);
+    picker._context = { editor };
+    const buffer = editor.getBuffer();
+    const length = 512 * 1024 * 1024;
+    try {
+      spyOn(editor, "getCommentDelimitersForBufferPosition").and.resolveTo({ line: "# " });
+      spyOn(buffer, "lineLengthForRow").and.returnValue(length);
+      spyOn(buffer, "lineForRow").and.throwError("unexpected full line");
+      spyOn(buffer, "getTextInRange").and.returnValue("#:: old".padEnd(4096, "x"));
+      spyOn(buffer, "setTextInRange");
+      await picker.insertKernelComment({ name: "python3" });
+      expect(buffer.getTextInRange).toHaveBeenCalledOnceWith([
+        [0, 0],
+        [0, 4096],
+      ]);
+      expect(buffer.setTextInRange).toHaveBeenCalledOnceWith(
+        [
+          [0, 0],
+          [0, length],
+        ],
+        "#:: python3",
+      );
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("leaves a renamed editor alone if its comment syntax arrives late", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    picker = new KernelPicker([]);
+    picker._context = { editor };
+    const delimiters = Promise.withResolvers();
+    try {
+      editor.setText("#!/usr/bin/env python");
+      spyOn(editor, "getPath").and.returnValue("old.py");
+      spyOn(editor, "getCommentDelimitersForBufferPosition").and.returnValue(delimiters.promise);
+      const pending = picker.insertKernelComment({ name: "python3" });
+      editor.getPath.and.returnValue("new.py");
+      delimiters.resolve({ line: "#" });
+      await pending;
+      expect(editor.getText()).toBe("#!/usr/bin/env python");
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("retires the comment action while its delimiter lookup is still pending", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    picker = new KernelPicker([]);
+    picker._context = { editor };
+    const delimiters = Promise.withResolvers();
+    const controller = new AbortController();
+    try {
+      spyOn(editor, "getCommentDelimitersForBufferPosition").and.returnValue(delimiters.promise);
+      const pending = picker.insertKernelComment({ name: "python3" }, controller.signal);
+      controller.abort();
+      await pending;
+      delimiters.resolve({ line: "#" });
+      await globalThis.flushMicrotasks();
+      expect(editor.getText()).toBe("");
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("releases a comment lookup on cancellation and keeps the reopened picker independent", async () => {
+    jasmine.attachToDOM(lumine.workspace.getElement());
+    const first = lumine.workspace.buildTextEditor();
+    const second = lumine.workspace.buildTextEditor();
+    const delimiters = Promise.withResolvers();
+    picker = new KernelPicker([{ name: "python3", display_name: "Python 3" }]);
+    const action = "jupyter-repl:insert-kernel-comment";
+    try {
+      const lookup = spyOn(first, "getCommentDelimitersForBufferPosition").and.returnValue(
+        delimiters.promise,
+      );
+      spyOn(second, "getCommentDelimitersForBufferPosition").and.resolveTo({ line: "#" });
+      await picker.toggle({ editor: first });
+      await picker.selectList.selectIndex(0);
+      const pending = picker.selectList.runAction(action);
+      await conditionPromise(() => lookup.calls.any());
+      picker.selectListHost.cancel();
+      await picker.toggle({ editor: second });
+      await pending;
+      delimiters.resolve({ line: "#" });
+      await globalThis.flushMicrotasks();
+      expect(first.getText()).toBe("");
+      expect(second.getText()).toBe("");
+      expect(picker.selectListHost.isVisible()).toBeTrue();
+      await picker.selectList.selectIndex(0);
+      await picker.selectList.runAction(action);
+      expect(second.lineTextForBufferRow(0)).toBe("#:: python3");
+    } finally {
+      delimiters.resolve(null);
+      first.destroy();
+      second.destroy();
+    }
+  });
+
   it("omits the file-mutating kernel-comment action for notebook adapters", () => {
     picker = new KernelPicker([{ name: "python3", display_name: "Python 3", language: "python" }], {
       allowKernelComment: false,

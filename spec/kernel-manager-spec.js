@@ -20,6 +20,58 @@ describe("KernelManager kernel selection", () => {
 
   afterEach(() => manager.dispose());
 
+  it("reads a complete kernel header once and matches its exact display name", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    try {
+      editor.setText("//::  Python 3  \r\nrun()");
+      spyOn(editor, "getCommentDelimitersForBufferPosition").and.resolveTo({ line: "// " });
+      spyOn(editor, "lineTextForBufferRow").and.callThrough();
+      const selected = await manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
+      expect(selected.name).toBe("python3");
+      expect(editor.lineTextForBufferRow).toHaveBeenCalledOnceWith(0);
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it("does not read an oversized header or match a truncated kernel name", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    const fallback = { name: "ir", display_name: "R" };
+    const previous = lumine.config.get("jupyter-repl.autoKernelPicker");
+    try {
+      lumine.config.set("jupyter-repl.autoKernelPicker", true);
+      manager.getAllKernelSpecsForGrammar.and.resolveTo([fallback]);
+      editor.setText("#:: ir".padEnd(4096, " ") + "another name");
+      spyOn(editor, "getCommentDelimitersForBufferPosition");
+      spyOn(editor, "lineTextForBufferRow").and.throwError("unexpected full line");
+      spyOn(editor.getBuffer(), "getTextInRange").and.throwError("unexpected prefix");
+      expect(await manager.getKernelSpecForGrammar(editor.getGrammar(), editor)).toBe(fallback);
+      expect(editor.getCommentDelimitersForBufferPosition).not.toHaveBeenCalled();
+    } finally {
+      lumine.config.set("jupyter-repl.autoKernelPicker", previous);
+      editor.destroy();
+    }
+  });
+
+  it("rejects a header that grew during syntax lookup without reading its replacement", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    const delimiters = Promise.withResolvers();
+    try {
+      editor.setText("#:: python3");
+      spyOn(editor, "getCommentDelimitersForBufferPosition").and.returnValue(delimiters.promise);
+      const pending = manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
+      await Promise.resolve();
+      expect(editor.getCommentDelimitersForBufferPosition).toHaveBeenCalled();
+      editor.setText("x".repeat(8192));
+      spyOn(editor, "lineTextForBufferRow").and.throwError("stale header read");
+      delimiters.resolve({ line: "#" });
+      expect(await pending).toBeNull();
+      expect(manager.kernelPicker).toBeUndefined();
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("resolves a pending selection as null when the picker is cancelled", async () => {
     const pending = manager.getKernelSpecForGrammar({ name: "Python" }, null);
     await Promise.resolve();
@@ -31,6 +83,23 @@ describe("KernelManager kernel selection", () => {
     await expectAsync(pending).toBeResolvedTo(null);
     expect(manager.kernelPicker.onConfirmed).toBeNull();
     expect(manager.kernelPicker.onCancelled).toBeNull();
+  });
+
+  it("rejects manual confirmation after the source path changes in the picker", async () => {
+    const editor = lumine.workspace.buildTextEditor();
+    try {
+      spyOn(editor, "getPath").and.returnValue("initial.py");
+      const pending = manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
+      await globalThis.flushMicrotasks();
+      const picker = manager.kernelPicker;
+      expect(picker.selectListHost.isVisible()).toBeTrue();
+      editor.getPath.and.returnValue("renamed.py");
+      picker.selectKernel(picker.kernelSpecs[0]);
+      expect(await pending).toBeNull();
+      expect(picker.onConfirmed).toBeNull();
+    } finally {
+      editor.destroy();
+    }
   });
 
   it("derives an adapter kernel's working directory from the notebook owner", () => {
