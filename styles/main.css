@@ -387,6 +387,20 @@
         word-wrap: break-word;
       }
     }
+
+    &[data-wrap-output="false"] {
+      code,
+      pre,
+      .traceback-location {
+        white-space: pre;
+      }
+
+      /* Let the result's shared scrollbar handle the full line. A separate
+         scroll box on each pre would leave inline output with native bars. */
+      pre {
+        overflow: visible;
+      }
+    }
   }
 
   /* A percentage-width frame needs a definite containing width. Its intrinsic

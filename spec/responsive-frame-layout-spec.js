@@ -1,8 +1,8 @@
 const path = require("path");
 
-describe("responsive HTML frames", () => {
+describe("responsive output layout", () => {
   let etch, OutputStore, OutputLayout, ResultViewComponent, History, ScrollList;
-  let stylesheet, hosts, components, layouts, stores;
+  let stylesheet, hosts, components, layouts, stores, previousWrap;
 
   const frameHTML = (width = "100%") =>
     `<iframe src="http://127.0.0.1:8050/" width="${width}" height="650" frameborder="0"></iframe>`;
@@ -15,8 +15,16 @@ describe("responsive HTML frames", () => {
   const width = (element) => element.getBoundingClientRect().width;
 
   function mount(surface, html = frameHTML(), hostWidth = 1000) {
+    return mountOutput(
+      surface,
+      { output_type: "display_data", data: { "text/html": html }, metadata: {} },
+      hostWidth,
+    );
+  }
+
+  function mountOutput(surface, output, hostWidth) {
     const store = new OutputStore();
-    store.appendOutput({ output_type: "display_data", data: { "text/html": html }, metadata: {} });
+    store.appendOutput(output);
     stores.push(store);
 
     const host = document.createElement("div");
@@ -71,6 +79,7 @@ describe("responsive HTML frames", () => {
   }
 
   beforeEach(() => {
+    previousWrap = lumine.config.get("jupyter-repl.wrapOutput");
     etch = require("@lumine-code/etch");
     OutputStore = require("../lib/store/output");
     OutputLayout = require("../lib/components/result-view/output-layout");
@@ -90,6 +99,8 @@ describe("responsive HTML frames", () => {
     for (const store of stores) store.emitter.dispose();
     for (const host of hosts) host.remove();
     stylesheet.dispose();
+    if (previousWrap === undefined) lumine.config.unset("jupyter-repl.wrapOutput");
+    else lumine.config.set("jupyter-repl.wrapOutput", previousWrap);
   });
 
   it("reveals native result buttons when reached by keyboard focus", () => {
@@ -139,8 +150,8 @@ describe("responsive HTML frames", () => {
       expect(geometry.canScrollVertically).withContext(`${width} × ${height}`).toBe(y);
       expect(display.offsetWidth - display.clientWidth).toBe(y ? geometry.verticalSize : 0);
       expect(display.offsetHeight - display.clientHeight).toBe(x ? geometry.horizontalSize : 0);
-      expect(getComputedStyle(vertical).visibility).toBe(y ? "visible" : "hidden");
-      expect(getComputedStyle(horizontal).visibility).toBe(x ? "visible" : "hidden");
+      expect(vertical.checkVisibility({ visibilityProperty: true })).toBe(y);
+      expect(horizontal.checkVisibility({ visibilityProperty: true })).toBe(x);
       if (x || y) expect(vertical.parentElement.classList.contains("is-persistent")).toBe(true);
     }
   });
@@ -155,6 +166,46 @@ describe("responsive HTML frames", () => {
   }
 
   for (const surface of ["inline", "history", "list"]) {
+    it(`scrolls long ${surface} output on the shared track when wrapping is disabled`, async () => {
+      jasmine.useRealClock();
+      const text = "value ".repeat(120);
+      lumine.config.set("jupyter-repl.wrapOutput", false);
+      const { component, container, host } = mountOutput(
+        surface,
+        { output_type: "stream", name: "stdout", text },
+        320,
+      );
+      const display = surface === "inline" ? component.refs.display : container;
+      const stream = host.querySelector("pre.output-stream");
+      await globalThis.waitForFrames(() => display.classList.contains("lumine-scrollport"), {
+        frames: 30,
+        description: "output scrollport",
+      });
+
+      expect(stream.textContent).toBe(text);
+      expect(getComputedStyle(stream).whiteSpace).toBe("pre");
+      expect(getComputedStyle(stream).overflowX).toBe("visible");
+      expect(display.scrollWidth).toBeGreaterThan(display.clientWidth);
+      expect(lumine.scrollbars.getGeometry(display).canScrollHorizontally).toBe(true);
+      const track = lumine.scrollbars
+        .getVerticalTrack(display)
+        .parentElement.querySelector(".horizontal");
+      await globalThis.waitForFrames(() => track.classList.contains("is-scrollable"), {
+        frames: 30,
+        description: "horizontal output scrollbar",
+      });
+      expect(track.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(getComputedStyle(track).cursor).toBe("default");
+      display.scrollLeft = 100;
+      expect(display.scrollLeft).toBeGreaterThan(0);
+
+      lumine.config.set("jupyter-repl.wrapOutput", true);
+      etch.updateSync(component);
+      expect(getComputedStyle(stream).whiteSpace).toBe("pre-wrap");
+      expect(display.scrollWidth).toBe(display.clientWidth);
+      expect(stream.textContent).toBe(text);
+    });
+
     it(`fills the available ${surface} width and follows wide and narrow hosts`, () => {
       const mounted = mount(surface);
       const { component, container, frame, host, panel } = mounted;
@@ -251,10 +302,7 @@ describe("responsive HTML frames", () => {
 
   for (const surface of ["inline", "list"]) {
     it(`keeps a responsive ${surface} frame within its host beside unwrapped stream output`, () => {
-      const getConfig = lumine.config.get.bind(lumine.config);
-      spyOn(lumine.config, "get").and.callFake((keyPath, ...args) =>
-        keyPath === "jupyter-repl.wrapOutput" ? false : getConfig(keyPath, ...args),
-      );
+      lumine.config.set("jupyter-repl.wrapOutput", false);
       const mounted = mount(surface);
       mounted.store.appendOutput({
         output_type: "stream",
@@ -265,21 +313,15 @@ describe("responsive HTML frames", () => {
       etch.updateSync(mounted.component);
       const stream = mounted.host.querySelector("pre.output-stream");
       expect(stream.textContent.length).toBe(10000);
-      // The package's unconditional pre-wrap typography overrides its wrap
-      // setting. Isolate this width regression with a genuinely unwrapped line.
-      stream.style.whiteSpace = "pre";
-      stream.style.overflowWrap = "normal";
       expect(getComputedStyle(stream).whiteSpace).toBe("pre");
-      // Core's normalize.css lets pre own its scrollbar; the outer result
-      // should still size its frame from the host rather than this long line.
-      expect(getComputedStyle(stream).overflowX).toBe("auto");
+      expect(getComputedStyle(stream).overflowX).toBe("visible");
 
       for (const hostWidth of [1000, 240]) {
         mounted.resizeHost(hostWidth);
         const display = surface === "inline" ? mounted.component.refs.display : mounted.container;
         expect(width(mounted.frame)).toBeCloseTo(contentWidth(display), 0);
         expect(width(mounted.frame)).toBeLessThan(hostWidth);
-        expect(stream.scrollWidth).toBeGreaterThan(stream.clientWidth);
+        expect(display.scrollWidth).toBeGreaterThan(display.clientWidth);
         expect(mounted.host.querySelector("iframe")).toBe(mounted.frame);
       }
     });
