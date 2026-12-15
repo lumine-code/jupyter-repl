@@ -78,6 +78,7 @@ type Adapter = {
   getKernelTarget?(targetId?: string): Target | null;
   getKernelEditor?(targetId?: string): TextEditor | null;
   setActiveTargetId?(targetId: string): void;
+  getNextCellTarget?(): Target | null;
   getNextRunTarget?(target: Target): Target | null;
   focusTarget?(target: Target): void;
   focusTargetEditor?(target: Target): void;
@@ -121,7 +122,9 @@ Targets may carry an immutable `sourceSnapshot` instead of an eager `source` str
 
 Markdown and raw notebook targets are not kernel requests. The notebook owns their presentation. For source-file Markdown blocks, the execution runtime renders locally without a kernel. `appendTargetOutput()` also accepts the transient `clear_output` control message with its `wait` flag; it is never persisted as an nbformat output.
 
-`getNextRunTarget()` controls move-down behavior. It may insert and focus an empty trailing cell, and returns `null` when the surface has no next target. `finishTargetExecution()` carries the duration of that specific target, independent of another client's work on a shared session. Session restart, shutdown, destruction or generation change clears transient document timers through session notifications, regardless of which command or API initiated the transition.
+`getNextCellTarget()` returns the immediate neighbour of the active cell without moving focus or changing the document. It returns `null` at the end or when that cell has no target. Move Down and Run Cell uses this lookup and `focusTarget()` to run only that neighbour. Run Cell and Move Down uses `getNextRunTarget()`, which may insert and focus an empty trailing cell.
+
+`finishTargetExecution()` carries the duration of that specific target, independent of another client's work on a shared session. Session restart, shutdown, destruction or generation change clears transient document timers through session notifications, regardless of which command or API initiated the transition.
 
 `resolveSourceFrame()` links only source captured from the current session generation. Frames carry a one-based `line`, compiler `filename`, and optionally `executionCount`. Saved execution counts have no runtime provenance. Changed or deleted cells, expired generations and unavailable sessions return `null`; a returned link rechecks its guard while revealing the cell.
 

@@ -60,6 +60,72 @@ describe("run command context", () => {
     return () => resume();
   }
 
+  const step = () => lumine.commands.dispatch(first.element, "jupyter-repl:move-down-and-run");
+
+  it("steps across complete statements and blank rows and keeps the failed target selected for retry", async () => {
+    const text = "a = [\n  1,\n]\n\nb = [\n  2,\n]\nlast()\n\n";
+    first.setText(text);
+    first.setCursorBufferPosition([0, 0]);
+    const single = spyOn(result, "createResultAsync").and.resolveTo({
+      status: "error",
+      success: false,
+    });
+    const [receipt] = await step();
+    expect((await receipt.done).status).toBe("error");
+    expect(first.getCursorBufferPosition().toArray()).toEqual([4, 0]);
+    expect(single.calls.first().args[1].code).toBe("b = [\n  2,\n]");
+    await step();
+    expect(first.getCursorBufferPosition().toArray()).toEqual([7, 0]);
+    await step();
+    expect(single.calls.allArgs().map(([, block]) => block.code)).toEqual([
+      "b = [\n  2,\n]",
+      "last()",
+    ]);
+    expect(first.getCursorBufferPosition().toArray()).toEqual([7, 0]);
+    expect(first.getText()).toBe(text);
+  });
+
+  it("steps once after the bottom selection and never reruns the final line", async () => {
+    first.setSelectedBufferRanges([
+      [
+        [1, 0],
+        [2, 0],
+      ],
+      [
+        [0, 0],
+        [0, 3],
+      ],
+    ]);
+    const single = spyOn(result, "createResultAsync").and.resolveTo({
+      status: "ok",
+      success: true,
+    });
+    await step();
+    expect(first.getCursorBufferPosition().toArray()).toEqual([2, 0]);
+    await step();
+    expect(single.calls.count()).toBe(1);
+    expect(single.calls.first().args[1].code).toBe("last()");
+    expect(first.getText()).toBe("first()\nnext()\nlast()");
+  });
+
+  it("does not override a cursor change while resolving the destination", async () => {
+    const held = Promise.withResolvers();
+    const ready = Promise.withResolvers();
+    const single = spyOn(result, "createResultAsync");
+    spyOn(require("../lib/code-manager"), "findCodeBlockAtRow").and.callFake((_editor, row) => {
+      if (row === 0) return { code: "first()", row: 0 };
+      ready.resolve();
+      return held.promise;
+    });
+    const pending = step();
+    await ready.promise;
+    first.setCursorBufferPosition([2, 2]);
+    held.resolve({ code: "next()", row: 1 });
+    await pending;
+    expect(first.getCursorBufferPosition().toArray()).toEqual([2, 2]);
+    expect(single).not.toHaveBeenCalled();
+  });
+
   it("runs the dispatch editor without switching the active editor", async () => {
     activate(second);
     const single = spyOn(result, "createResultAsync").and.resolveTo({

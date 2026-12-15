@@ -87,6 +87,39 @@ describe("run commands capture notebook adapter controls", () => {
     return lumine.commands.dispatch(lumine.views.getView(lumine.workspace), command);
   }
 
+  it("steps inside the notebook editor without sending the full cell snapshot or appending a line", async () => {
+    textEditor = await lumine.workspace.open();
+    textEditor.setText("first()\nnext()");
+    textEditor.setCursorBufferPosition([0, 0]);
+    const target = {
+      id: "inline",
+      editor: textEditor,
+      type: "code",
+      executable: true,
+      sourceSnapshot: textEditor.getBuffer().getTextSnapshot(),
+    };
+    activeAdapter.getActiveTargetId = () => target.id;
+    activeAdapter.getKernelTarget = () => target;
+    activeAdapter.getRunTarget = () => target;
+    for (const command of ["run", "run-and-move-down"]) {
+      await dispatch("jupyter-repl:" + command);
+      const { targets } = run.calls.mostRecent().args[2];
+      expect(targets.map(require("../lib/source-budget").readTargetSource)).toEqual(["first()"]);
+    }
+    run.calls.reset();
+    textEditor.setCursorBufferPosition([0, 0]);
+    await dispatch("jupyter-repl:move-down-and-run");
+    const request = run.calls.first().args[2];
+    expect(request.scope).toBe("editor");
+    expect(request.targets.map(require("../lib/source-budget").readTargetSource)).toEqual([
+      "next()",
+    ]);
+    expect(textEditor.getCursorBufferPosition().toArray()).toEqual([1, 0]);
+    await dispatch("jupyter-repl:move-down-and-run");
+    expect(textEditor.getText()).toBe("first()\nnext()");
+    expect(run.calls.count()).toBe(1);
+  });
+
   function pendingRestart() {
     let resume;
     kernel.restart.and.callFake(

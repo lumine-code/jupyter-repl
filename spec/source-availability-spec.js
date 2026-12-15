@@ -11,6 +11,7 @@ describe("Jupyter source command availability", () => {
     for (const action of [
       "run",
       "run-and-move-down",
+      "move-down-and-run",
       "run-all-inline",
       "recalculate-all-inline",
       "clear-results",

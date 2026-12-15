@@ -34,6 +34,7 @@ describe("jupyter-repl package assets", () => {
     expect(editorBlock["shift-enter"]).toBeUndefined();
     expect(editorBlock["alt-j r"]).toBe("jupyter-repl:run");
     expect(editorBlock["alt-j s"]).toBe("jupyter-repl:run-and-move-down");
+    expect(editorBlock["alt-j d"]).toBe("jupyter-repl:move-down-and-run");
     expect(editorBlock["alt-j x"]).toBe("jupyter-repl:clear-results");
     expect(editorBlock["cmdorctrl-shift-backspace"]).toBeUndefined();
     expect(editorBlock["cmdorctrl-alt-backspace"]).toBeUndefined();
@@ -45,6 +46,7 @@ describe("jupyter-repl package assets", () => {
     // typo that silently disabled two entries in the old CSON menu.
     expect(JSON.stringify(menu)).not.toContain('"commands"');
     expect(JSON.stringify(menu)).toContain('"jupyter-repl:toggle-kernel-commands"');
+    expect(JSON.stringify(menu)).toContain('"jupyter-repl:move-down-and-run"');
   });
 
   it("ships a CSS stylesheet built on custom properties, not Less", () => {

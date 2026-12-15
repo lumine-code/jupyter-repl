@@ -59,6 +59,10 @@
                 {
                   "label": "Run and Move Down",
                   "command": "jupyter-repl:run-and-move-down"
+                },
+                {
+                  "label": "Move Down and Run",
+                  "command": "jupyter-repl:move-down-and-run"
                 }
               ]
             },

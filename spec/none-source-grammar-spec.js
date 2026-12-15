@@ -34,6 +34,7 @@ describe("Jupyter source execution with None", () => {
     for (const command of [
       "run",
       "run-and-move-down",
+      "move-down-and-run",
       "run-all-inline",
       "recalculate-all-inline",
       "clear-results",

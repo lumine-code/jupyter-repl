@@ -28,6 +28,7 @@ Commands available in `lumine-workspace`:
 
 - `jupyter-repl:run`: run code at cursor,
 - `jupyter-repl:run-and-move-down`: run and move to next block,
+- `jupyter-repl:move-down-and-run` (`Alt-J D`): run the next block after the current block or the last selection in document order and leave the cursor there. Stop at the end of the file or notebook cell without adding a line,
 - `jupyter-repl:run-all-inline`: run all code inline, one statement at a time,
 - `jupyter-repl:run-all-above-inline`: run all code above cursor inline,
 - `jupyter-repl:run-all-below-inline`: run all code below cursor inline,

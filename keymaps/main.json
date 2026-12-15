@@ -12,6 +12,7 @@
   "lumine-workspace lumine-text-editor:not([mini]):not(lumine-dock lumine-text-editor)": {
     "alt-j r": "jupyter-repl:run",
     "alt-j s": "jupyter-repl:run-and-move-down",
+    "alt-j d": "jupyter-repl:move-down-and-run",
     "alt-j x": "jupyter-repl:clear-results"
   },
   "lumine-workspace .jupyter-repl.kernel-picker lumine-text-editor[mini]": {

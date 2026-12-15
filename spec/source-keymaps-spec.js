@@ -8,6 +8,7 @@ describe("Jupyter source editor shortcuts", () => {
   const executionCommands = [
     "jupyter-repl:run",
     "jupyter-repl:run-and-move-down",
+    "jupyter-repl:move-down-and-run",
     "jupyter-repl:clear-results",
   ];
 
@@ -65,7 +66,7 @@ describe("Jupyter source editor shortcuts", () => {
   });
 
   it("dispatches every execution chord once without changing the buffer", () => {
-    for (const suffix of [["r"], ["s"], ["x"]]) {
+    for (const suffix of [["r"], ["s"], ["d"], ["x"]]) {
       press("j", { alt: true });
       for (const key of suffix) press(key);
     }
