@@ -314,7 +314,11 @@ class ResultViewComponent {
         <div
           className="jupyter_cell_display"
           ref="display"
-          attributes={{ "data-scrollbar": "always", "data-scrollbar-layout": "gutter" }}
+          attributes={{
+            "data-scrollbar": "always",
+            "data-scrollbar-layout": "gutter",
+            "data-scroll-wheel": "",
+          }}
           style={{
             // Empty rather than absent: etch only writes the style keys its
             // vdom names, so a key that comes and goes would leave the last

@@ -82,6 +82,7 @@ class History {
           style={{ fontSize: outputFontSize() }}
           attributes={{
             "data-scrollbar": "auto",
+            "data-scroll-wheel": "",
             "data-scrollbar-layout": "overlay",
             "data-wrap-output": String(lumine.config.get("jupyter-repl.wrapOutput") ?? true),
           }}
