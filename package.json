@@ -387,7 +387,7 @@
     "prettier": "^3.10.2",
     "sanitize-html": "^2.19.0",
     "vega": "^6.4.2",
-    "vega-embed": "^7.5.0",
+    "vega-embed": "^8.0.0",
     "vega-lite": "^6.5.0"
   },
   "allowScripts": {

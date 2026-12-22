@@ -3,7 +3,9 @@ const path = require("node:path");
 
 function updateBundleNotices(root, output, metafile, extraPackages = [], noticeReferences = {}) {
   const noticePath = path.join(root, "THIRD_PARTY_NOTICES");
-  const current = fs.existsSync(noticePath) ? fs.readFileSync(noticePath, "utf8") : "";
+  const current = fs.existsSync(noticePath)
+    ? fs.readFileSync(noticePath, "utf8").replaceAll("\r\n", "\n")
+    : "";
   const packageRoots = new Set(extraPackages.map((name) => path.join(root, "node_modules", name)));
   for (const input of Object.keys(metafile.inputs)) {
     // Browser mappings to false are empty esbuild modules, not shipped source.
@@ -55,6 +57,7 @@ function updateBundleNotices(root, output, metafile, extraPackages = [], noticeR
           "",
           fs
             .readFileSync(path.join(directory, name), "utf8")
+            .replaceAll("\r\n", "\n")
             .replace(/[ \t]+$/gm, "")
             .trim(),
         ]),

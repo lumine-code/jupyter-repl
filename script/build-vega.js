@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Build lib/vendor/vega-embed.js.
 //
-// Vega Embed 7 and its current Vega-Lite graph publish ESM with top-level
+// Vega Embed and its current Vega-Lite graph publish ESM with top-level
 // await. Lumine's package compiler turns a dynamic import in CommonJS package
 // code into require(), which cannot load that graph. Bundle the official
 // runtime into CommonJS once instead, commit it, and require it lazily on the
