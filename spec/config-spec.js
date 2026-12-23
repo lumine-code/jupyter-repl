@@ -72,6 +72,18 @@ describe("jupyter-repl gateways config", () => {
     expect(lumine.notifications.addError).toHaveBeenCalled();
   });
 
+  it("preserves existing gateway options and never replaces an invalid file", () => {
+    const file = Config.getGatewaysPath();
+    const entry = { name: "one", options: { baseUrl: "http://localhost:8080/", custom: true } };
+    fs.writeFileSync(file, JSON.stringify([entry]));
+    Config.addGateway("two", "http://localhost:8081/");
+    expect(Config.getGateways()[0]).toEqual(entry);
+    expect(() => Config.addGateway("two", "http://localhost:8081/")).toThrow();
+    fs.writeFileSync(file, "broken");
+    expect(() => Config.addGateway("three", "http://localhost:8082/")).toThrow();
+    expect(fs.readFileSync(file, "utf8")).toBe("broken");
+  });
+
   it("loads config without the removed season module", () => {
     // Regression guard: importing and exercising config.js must not throw the
     // way the old `require(<resourcePath>/node_modules/season)` did in Lumine.

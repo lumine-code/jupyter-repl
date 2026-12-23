@@ -33,10 +33,31 @@ describe("ws-kernel-picker modal flow", () => {
     await list.confirmSelection();
   }
 
+  it("offers a gateway form even when no server is configured and waits before connecting", async () => {
+    Config.getJson.and.returnValue([]);
+    const save = spyOn(Config, "addGateway").and.returnValue(GATEWAYS);
+    await picker.toggle(() => true);
+    await picker.gatewayList.confirmSelection();
+    const form = picker.newGatewayHost.getModel();
+    await form.setValues({ name: "local", baseUrl: "https://example.org/?token=private" });
+    form.confirm();
+    expect(save).not.toHaveBeenCalled();
+    form.getFieldEditor("baseUrl").setText("http://localhost:8888");
+    form.confirm();
+    expect(save).toHaveBeenCalledOnceWith("local", "http://localhost:8888");
+    expect(picker.gatewayListHost.isVisible()).toBeTrue();
+    expect(picker.gatewayList.getSelectedItem().name).toBe("local");
+    expect(picker.fetchSpecs).not.toHaveBeenCalled();
+  });
+
   it("opens the gateway list", async () => {
     await picker.toggle(() => true);
     expect(picker.gatewayListHost.isVisible()).toBeTruthy();
-    expect(picker.gatewayList.getItems().map((item) => item.name)).toEqual(["local", "tokened"]);
+    expect(picker.gatewayList.getItems().map((item) => item.name)).toEqual([
+      "local",
+      "tokened",
+      "Add gateway…",
+    ]);
   });
 
   for (const [field, method, item] of [
