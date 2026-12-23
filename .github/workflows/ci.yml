@@ -198,9 +198,7 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: -r jupyter-repl/script/notebook-requirements.txt
           python -m pip check
-      # Mirrors the editor's own CI: install without scripts (patch-package and
-      # some native install scripts misbehave; native modules are rebuilt for
-      # Electron below), then reproduce the pieces that matter. npm records the
+      # Rebuild native modules for Electron below. npm records the
       # @lumine-code git forks with ssh URLs, but the runner has no ssh key, so
       # rewrite them to anonymous HTTPS (the forks are public). Serialized
       # retries absorb flaky git-hosted fork downloads.
@@ -214,9 +212,6 @@ jobs:
         run: |
           install() { npm ci --ignore-scripts; }
           install || install || install
-      - name: Apply patches
-        working-directory: lumine
-        run: npx patch-package
       - name: Download the Electron binary
         working-directory: lumine
         env:
