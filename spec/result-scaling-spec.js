@@ -241,6 +241,17 @@ describe("inline result scaling", () => {
         expect(inline()).toEqual([true, false]);
         resize(54);
         expect(inline()).toEqual([false, true]);
+        for (const softWrapped of [false, true]) {
+          editor.update({ softWrapped, softWrapMaxColumn: 37 });
+          component.updateSync();
+          const column = editor.getSoftWrapColumn();
+          resize(40);
+          expect(editor.getSoftWrapColumn()).toBe(column);
+          expect(inline()[1]).toBeFalse();
+          resize(54);
+          expect(editor.getSoftWrapColumn()).toBe(column);
+          expect(inline()[1]).toBeTrue();
+        }
       } finally {
         markers.destroy();
         editor.destroy();
