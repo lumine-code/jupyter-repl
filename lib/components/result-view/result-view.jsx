@@ -78,8 +78,10 @@ class ResultViewComponent {
 
   watchLayout() {
     this.layoutSubscription?.dispose();
-    this.layoutSubscription = this.layout.onDidUpdate(() => {
-      if (!this.destroyed) etch.update(this);
+    this.layoutSubscription = this.layout.onDidUpdate(({ sync } = {}) => {
+      if (this.destroyed) return;
+      if (sync) etch.updateSync(this);
+      else etch.update(this);
     });
   }
 

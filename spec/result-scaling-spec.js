@@ -200,6 +200,53 @@ describe("inline result scaling", () => {
   });
 
   describe("shared editor metrics", () => {
+    it("places results before the editor measures a dock resize in either direction", async () => {
+      jasmine.attachToDOM(lumine.workspace.getElement());
+      const editor = await lumine.workspace.open();
+      const element = editor.element;
+      const component = element.getComponent();
+      const ResultView = require("../lib/components/result-view");
+      const markers = new MarkerStore();
+      try {
+        element.style.cssText = "position: fixed; inset: 0; width: 600px; height: 300px";
+        editor.setSoftWrapped(true);
+        component.didShow();
+        component.didResize();
+        const charWidth = editor.getDefaultCharWidth();
+        const gutterWidth = element.offsetWidth - element.getWidth();
+        const resize = (columns) => {
+          element.style.width = `${gutterWidth + Math.ceil(columns * charWidth)}px`;
+          component.didResize();
+        };
+        // The first result gains room when its line wraps. The second loses
+        // room even though its marker stays at the same screen column.
+        editor.setText("x".repeat(47) + "\n" + "y".repeat(35) + "\nnext");
+        resize(54);
+        const etch = require("@lumine-code/etch");
+        const views = [0, 1].map((row) => {
+          const view = new ResultView(markers, editor, row);
+          view.outputStore.appendOutput({
+            output_type: "stream",
+            name: "stdout",
+            text: "123456789012",
+          });
+          etch.updateSync(view.component);
+          return view;
+        });
+        component.updateSync();
+        const inline = () =>
+          views.map((view) => view.component.element.classList.contains("inline-container"));
+        expect(inline()).toEqual([false, true]);
+        resize(40);
+        expect(inline()).toEqual([true, false]);
+        resize(54);
+        expect(inline()).toEqual([false, true]);
+      } finally {
+        markers.destroy();
+        editor.destroy();
+      }
+    });
+
     it("coalesces viewport and font updates per editor and releases every subscription", async () => {
       const { Disposable, Point } = require("lumine");
       const ResultView = require("../lib/components/result-view");
