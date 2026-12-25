@@ -858,8 +858,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-crossfilter
-Revision: 5.1.5
-Source: https://www.npmjs.com/package/vega-crossfilter/v/5.1.5
+Revision: 5.1.6
+Source: https://www.npmjs.com/package/vega-crossfilter/v/5.1.6
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -895,8 +895,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-dataflow
-Revision: 6.1.5
-Source: https://www.npmjs.com/package/vega-dataflow/v/6.1.5
+Revision: 6.1.6
+Source: https://www.npmjs.com/package/vega-dataflow/v/6.1.6
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -969,8 +969,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-encode
-Revision: 5.2.3
-Source: https://www.npmjs.com/package/vega-encode/v/5.2.3
+Revision: 5.2.4
+Source: https://www.npmjs.com/package/vega-encode/v/5.2.4
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1043,8 +1043,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-expression
-Revision: 6.2.3
-Source: https://www.npmjs.com/package/vega-expression/v/6.2.3
+Revision: 6.2.4
+Source: https://www.npmjs.com/package/vega-expression/v/6.2.4
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1080,8 +1080,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-force
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-force/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-force/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1117,8 +1117,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-format
-Revision: 2.1.4
-Source: https://www.npmjs.com/package/vega-format/v/2.1.4
+Revision: 2.1.5
+Source: https://www.npmjs.com/package/vega-format/v/2.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1154,8 +1154,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-functions
-Revision: 6.2.3
-Source: https://www.npmjs.com/package/vega-functions/v/6.2.3
+Revision: 6.2.4
+Source: https://www.npmjs.com/package/vega-functions/v/6.2.4
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1191,8 +1191,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-geo
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-geo/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-geo/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1228,8 +1228,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-hierarchy
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-hierarchy/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-hierarchy/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1302,8 +1302,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-label
-Revision: 2.1.5
-Source: https://www.npmjs.com/package/vega-label/v/2.1.5
+Revision: 2.1.6
+Source: https://www.npmjs.com/package/vega-label/v/2.1.6
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1376,8 +1376,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-loader
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-loader/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-loader/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1413,8 +1413,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-parser
-Revision: 7.1.4
-Source: https://www.npmjs.com/package/vega-parser/v/7.1.4
+Revision: 7.1.5
+Source: https://www.npmjs.com/package/vega-parser/v/7.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1450,8 +1450,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-projection
-Revision: 2.1.4
-Source: https://www.npmjs.com/package/vega-projection/v/2.1.4
+Revision: 2.1.5
+Source: https://www.npmjs.com/package/vega-projection/v/2.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1487,8 +1487,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-regression
-Revision: 2.1.5
-Source: https://www.npmjs.com/package/vega-regression/v/2.1.5
+Revision: 2.1.6
+Source: https://www.npmjs.com/package/vega-regression/v/2.1.6
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1524,8 +1524,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-runtime
-Revision: 7.1.4
-Source: https://www.npmjs.com/package/vega-runtime/v/7.1.4
+Revision: 7.1.5
+Source: https://www.npmjs.com/package/vega-runtime/v/7.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1561,8 +1561,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-scale
-Revision: 8.1.4
-Source: https://www.npmjs.com/package/vega-scale/v/8.1.4
+Revision: 8.1.5
+Source: https://www.npmjs.com/package/vega-scale/v/8.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1598,8 +1598,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-scenegraph
-Revision: 5.3.2
-Source: https://www.npmjs.com/package/vega-scenegraph/v/5.3.2
+Revision: 5.3.3
+Source: https://www.npmjs.com/package/vega-scenegraph/v/5.3.3
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1674,8 +1674,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-selections
-Revision: 6.1.6
-Source: https://www.npmjs.com/package/vega-selections/v/6.1.6
+Revision: 6.1.7
+Source: https://www.npmjs.com/package/vega-selections/v/6.1.7
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1785,8 +1785,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-time
-Revision: 3.3.2
-Source: https://www.npmjs.com/package/vega-time/v/3.3.2
+Revision: 3.3.3
+Source: https://www.npmjs.com/package/vega-time/v/3.3.3
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1843,8 +1843,8 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ---
 
 Component: vega-transforms
-Revision: 5.2.4
-Source: https://www.npmjs.com/package/vega-transforms/v/5.2.4
+Revision: 5.2.5
+Source: https://www.npmjs.com/package/vega-transforms/v/5.2.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1880,8 +1880,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-util
-Revision: 2.1.4
-Source: https://www.npmjs.com/package/vega-util/v/2.1.4
+Revision: 2.1.5
+Source: https://www.npmjs.com/package/vega-util/v/2.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1917,8 +1917,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-view-transforms
-Revision: 5.2.3
-Source: https://www.npmjs.com/package/vega-view-transforms/v/5.2.3
+Revision: 5.2.4
+Source: https://www.npmjs.com/package/vega-view-transforms/v/5.2.4
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1954,8 +1954,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-view
-Revision: 6.2.2
-Source: https://www.npmjs.com/package/vega-view/v/6.2.2
+Revision: 6.2.3
+Source: https://www.npmjs.com/package/vega-view/v/6.2.3
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -1991,8 +1991,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-voronoi
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-voronoi/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-voronoi/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -2028,8 +2028,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega-wordcloud
-Revision: 5.1.4
-Source: https://www.npmjs.com/package/vega-wordcloud/v/5.1.4
+Revision: 5.1.5
+Source: https://www.npmjs.com/package/vega-wordcloud/v/5.1.5
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
@@ -2065,8 +2065,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Component: vega
-Revision: 6.4.3
-Source: https://www.npmjs.com/package/vega/v/6.4.3
+Revision: 6.4.4
+Source: https://www.npmjs.com/package/vega/v/6.4.4
 Repository: https://github.com/vega/vega.git
 
 Original file: LICENSE
