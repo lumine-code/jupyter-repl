@@ -1,4 +1,4 @@
-"""Record real kernel traffic for spec/fixtures/shell-introspection-traffic.json.
+"""Record real kernel traffic for test/fixtures/shell-introspection-traffic.json.
 
 The transport's central premise - every shell request is answered by a reply on
 shell and a busy/idle pair on iopub, parented to it - is what unified
@@ -10,7 +10,7 @@ replay spec pins the premise against ground truth.
 Recorded through jupyter_client, the reference client, rather than the
 package's own transport: the bundled zeromq is built for Electron's ABI and
 asserts under plain Node, and a spec renderer cannot construct a real socket
-at all (see spec/jmp-socket-spec.js). What matters is what the kernel sends,
+at all (see test/integration/jmp-socket.test.js). What matters is what the kernel sends,
 and that is the same whoever asks.
 
 Builds and CI use the committed fixture. CI also exercises the recorder's
@@ -31,7 +31,7 @@ from pathlib import Path
 
 from jupyter_client.manager import start_new_kernel
 
-FIXTURE_PATH = Path(__file__).resolve().parent.parent / "spec" / "fixtures" / "shell-introspection-traffic.json"
+FIXTURE_PATH = Path(__file__).resolve().parent.parent / "test" / "fixtures" / "shell-introspection-traffic.json"
 HISTORY_CODE = "1 + 1"
 
 # One request per non-cell type a plain kernel can answer without a comm

@@ -52,14 +52,16 @@
     "lib",
     "menus",
     "script",
-    "spec",
+    "test/fixtures",
+    "test/helpers",
+    "test/integration",
     "styles",
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
-    "test:integration": "lumine --test spec",
+    "test:integration": "lumine --test test/integration",
     "test:zeromq": "node script/check-zeromq.js",
     "test:kernel-lifecycle": "node script/check-kernel-lifecycle.js",
     "test:process-diagnostics": "node --test script/process-diagnostics.test.js",

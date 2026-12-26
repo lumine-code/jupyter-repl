@@ -33,7 +33,7 @@
 
      Only the names the widget stylesheets consume without defining are here;
      widgets-base.css declares its own --jp-widgets-* family and those are
-     scoped alongside these by the loader. spec/widget-styles-spec.js fails if
+     scoped alongside these by the loader. test/integration/widget-styles.test.js fails if
      that set ever stops matching this block. */
 
   /* Backgrounds, deepest to most raised. */
@@ -181,7 +181,7 @@
        Without these rules every breakpoint inside a formula shows that space
        at the surrounding font's full width, which reads as "spaces in
        equations are too big". Values restated from MathJax's SvgMath.styles;
-       spec/latex-styles-spec.js pins them against the installed MathJax. */
+       test/integration/latex-styles.test.js pins them against the installed MathJax. */
     mjx-break {
       white-space: normal;
       line-height: 0;
