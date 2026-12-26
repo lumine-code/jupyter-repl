@@ -260,14 +260,12 @@ globalThis.describeWithNativeWindowFocus("pane commands from isolated notebook o
     await globalThis.waitForFrames(() => true);
     assert.deepEqual(received, []);
     assert.deepEqual(state.keys, [{ key: "ArrowUp", keyCode: 0, trusted: false }]);
-    assert.equal(
+    assert.ok(
       messages.some(
-        (output) =>
-          output.output_type === "error" &&
-          output.ename === "ValueError" &&
-          output.evalue === "notebook session check",
+        (message) =>
+          message.type === "lumine-output-keyboard" && message.command === "window:focus-pane-up",
       ),
-      true,
+      "The frame must deliver the forged message for this test to exercise the command guard",
     );
   });
 
