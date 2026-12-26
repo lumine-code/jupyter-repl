@@ -2,13 +2,6 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("gateway native runtime ownership", () => {
   let runtime, picker;
-  const deferred = () => {
-    let resolve;
-    const promise = new Promise((complete) => {
-      resolve = complete;
-    });
-    return { promise, resolve };
-  };
   beforeEach(async (t) => {
     await lumine.packages.activatePackage("jupyter-repl");
     runtime = require("../../lib/gateway-runtime");
@@ -34,7 +27,7 @@ describe("gateway native runtime ownership", () => {
     assert.equal((await runtime.loadCookieTransport()).Request, require("node-fetch").Request);
   });
   it("does not configure or contact a gateway abandoned during import", async (t) => {
-    const pending = deferred();
+    const pending = Promise.withResolvers();
     const gateway = await runtime.load();
     t.mock.method(runtime, "load", globalThis.mockResult.value(pending.promise));
     const flow = begin();
@@ -47,7 +40,7 @@ describe("gateway native runtime ownership", () => {
   });
   it("lets the current flow win when an old import finishes late", async (t) => {
     const gateway = await runtime.load();
-    const pending = deferred();
+    const pending = Promise.withResolvers();
     t.mock.method(runtime, "load", globalThis.mockResult.value(pending.promise));
     const original = begin();
     const earlier = picker.finishAuth(original);

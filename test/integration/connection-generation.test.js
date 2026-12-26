@@ -8,15 +8,6 @@ const net = require("node:net");
 const { PassThrough } = require("node:stream");
 const { Disposable, Emitter } = require("lumine");
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
-
 describe("local connection generation resource ownership", () => {
   let ZMQKernel,
     kernel,
@@ -40,7 +31,7 @@ describe("local connection generation resource ownership", () => {
   }
 
   function socket(t, name, nativeClose = null) {
-    const resourceClose = deferred();
+    const resourceClose = Promise.withResolvers();
     const result = new EventEmitter();
     sockets.push(result);
     result.closedResources = resourceClose.promise;
@@ -149,7 +140,7 @@ describe("local connection generation resource ownership", () => {
   });
 
   it("detaches old socket references before waiting without retiring a replacement set", async (t) => {
-    const nativeClose = deferred();
+    const nativeClose = Promise.withResolvers();
     const old = [
       socket(t, "old-shell", nativeClose),
       socket(t, "old-iopub"),
@@ -181,7 +172,7 @@ describe("local connection generation resource ownership", () => {
 
   for (const nativeClosed of [false, true]) {
     it(`forces a retired socket's resources closed before unload kills the peer (${nativeClosed ? "observer pending" : "send pending"})`, async (t) => {
-      const nativeClose = deferred();
+      const nativeClose = Promise.withResolvers();
       const old = socket(t, "retired", nativeClose);
       const process = child(100);
       kernel.shellSocket = old;
@@ -204,8 +195,8 @@ describe("local connection generation resource ownership", () => {
   }
 
   it("escalates an ordinary destroy to unload without losing the peer or killing twice", async (t) => {
-    const nativeClose = deferred();
-    const processDeath = deferred();
+    const nativeClose = Promise.withResolvers();
+    const processDeath = Promise.withResolvers();
     const old = socket(t, "retired", nativeClose);
     const process = child(100);
     kernel.shellSocket = old;
@@ -232,8 +223,8 @@ describe("local connection generation resource ownership", () => {
   });
 
   it("keeps unload cleanup reachable after the public facade leaves the store", async (t) => {
-    const nativeClose = deferred();
-    const processDeath = deferred();
+    const nativeClose = Promise.withResolvers();
+    const processDeath = Promise.withResolvers();
     const old = socket(t, "retired", nativeClose);
     const process = child(100);
     kernel.shellSocket = old;
@@ -279,9 +270,9 @@ describe("local connection generation resource ownership", () => {
   });
 
   it("closes sockets before killing the old tree and launches only after its death", async (t) => {
-    const nativeClose = deferred();
-    const processDeath = deferred();
-    const killing = deferred();
+    const nativeClose = Promise.withResolvers();
+    const processDeath = Promise.withResolvers();
+    const killing = Promise.withResolvers();
     const process = child(100);
     const replacement = child(200);
     kernel.shellSocket = socket(t, "shell", nativeClose);
@@ -314,8 +305,8 @@ describe("local connection generation resource ownership", () => {
   });
 
   it("shares concurrent restarts and calls each successful restart callback once", async (t) => {
-    const launched = deferred();
-    const entered = deferred();
+    const launched = Promise.withResolvers();
+    const entered = Promise.withResolvers();
     const replacement = child(200);
     kernel._launchFreshGeneration = t.mock.fn(() => {
       entered.resolve();
@@ -340,8 +331,8 @@ describe("local connection generation resource ownership", () => {
   });
 
   it("retires once and publishes ready only after startup finishes", async () => {
-    const startup = deferred();
-    const startupEntered = deferred();
+    const startup = Promise.withResolvers();
+    const startupEntered = Promise.withResolvers();
     kernel._launchFreshGeneration = async () => generation(child(200), "fresh.json");
     kernel._executeStartupCode.mock.mockImplementation(() => {
       startupEntered.resolve();
@@ -519,8 +510,8 @@ describe("local connection generation resource ownership", () => {
   for (const initial of [false, true]) {
     for (const killFails of [false, true]) {
       it(`${initial ? "initial startup" : "restart"} ${killFails ? "retains an abandoned child and file after failed termination" : "disposes a child and its file when launch finishes after destruction"}`, async (t) => {
-        const launched = deferred();
-        const entered = deferred();
+        const launched = Promise.withResolvers();
+        const entered = Promise.withResolvers();
         const late = child(300);
         const launch = t.mock.fn(() => {
           entered.resolve();

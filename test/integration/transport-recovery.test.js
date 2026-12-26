@@ -7,14 +7,6 @@ const JupyterKernel = require("../../lib/plugin-api/jupyter-kernel");
 
 const SESSION = "11111111-1111-1111-1111-111111111111";
 
-function deferred() {
-  let resolve;
-  const promise = new Promise((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 async function settleMicrotasks() {
   for (let turn = 0; turn < 10; turn++) await Promise.resolve();
 }
@@ -490,8 +482,8 @@ describe("the local shell request coordinator", () => {
   });
 
   it("waits for socket close, then process-tree death, before launching", async () => {
-    const closed = deferred();
-    const killed = deferred();
+    const closed = Promise.withResolvers();
+    const killed = Promise.withResolvers();
     const events = [];
     kernel.options = {};
     kernel.kernelProcess = { pid: 123, exitCode: null, signalCode: null };
@@ -531,7 +523,7 @@ describe("the local shell request coordinator", () => {
   });
 
   it("does not respawn when destruction wins during teardown", async () => {
-    const closed = deferred();
+    const closed = Promise.withResolvers();
     const events = [];
     kernel.options = {};
     kernel.kernelProcess = { pid: 123, exitCode: null, signalCode: null };
@@ -585,7 +577,7 @@ describe("the local shell request coordinator", () => {
       spawn: { stdout: { on() {} }, stderr: { on() {} }, on() {} },
     });
     kernel.monitorNotifications = () => {};
-    const connected = deferred();
+    const connected = Promise.withResolvers();
     kernel.connect = () => connected.resolve();
 
     const first = kernel._socketRestart();
@@ -731,7 +723,7 @@ describe("the local shell request coordinator", () => {
   });
 
   it("discards an initial process whose async launch finishes after destroy", async (t) => {
-    const launched = deferred();
+    const launched = Promise.withResolvers();
     const killed = [];
     t.mock.method(
       ZMQKernel.prototype,

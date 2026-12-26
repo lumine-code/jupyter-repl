@@ -3,17 +3,11 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { Disposable, Emitter } = require("lumine");
 
-function deferred() {
-  let resolve;
-  const promise = new Promise((done) => (resolve = done));
-  return { promise, resolve };
-}
-
 describe("local recovery controller boundaries", () => {
   let ZMQKernel, kernel, controller, kernels, sockets, probeGates, intervals, callbacks, now;
 
   function socket(t, gate = null) {
-    const resource = deferred();
+    const resource = Promise.withResolvers();
     let closing;
     const result = new EventEmitter();
     result.sent = [];
@@ -178,8 +172,8 @@ describe("local recovery controller boundaries", () => {
   }
 
   it("requires target completion and every probe's reply, idle and physical close", async () => {
-    const firstClose = deferred();
-    const secondClose = deferred();
+    const firstClose = Promise.withResolvers();
+    const secondClose = Promise.withResolvers();
     probeGates.push(firstClose, secondClose);
     const recovery = recover();
     kernel._runRecoveryProbe();
@@ -250,7 +244,7 @@ describe("local recovery controller boundaries", () => {
   }
 
   it("accepts a valid probe reply once while its close is still pending", async () => {
-    const close = deferred();
+    const close = Promise.withResolvers();
     probeGates.push(close);
     const probe = recover().probes[0];
     probe.socket.emit("message", probeReply(probe));
@@ -265,7 +259,7 @@ describe("local recovery controller boundaries", () => {
 
   for (const transition of ["shutting-down", "dead", "new-generation", "destroyed"]) {
     it(`does not restore ready or drain after cleanup is overtaken by ${transition}`, async (t) => {
-      const closing = deferred();
+      const closing = Promise.withResolvers();
       const recovery = { targetId: "old", targetProgress: true, probes: [] };
       kernel._recovery = recovery;
       kernel.setLifecycle("recovering");
@@ -300,7 +294,7 @@ describe("local recovery controller boundaries", () => {
   }
 
   it("restores the current successful recovery only after its cleanup finishes", async (t) => {
-    const closing = deferred();
+    const closing = Promise.withResolvers();
     const recovery = { targetId: "old", targetProgress: true, probes: [] };
     kernel._recovery = recovery;
     kernel.setLifecycle("recovering");
@@ -322,7 +316,7 @@ describe("local recovery controller boundaries", () => {
   });
 
   it("cannot let an old probe close rewrite busy state or clear a replacement quarantine", async () => {
-    const close = deferred();
+    const close = Promise.withResolvers();
     probeGates.push(close);
     const probe = recover().probes[0];
     probe.socket.emit("message", probeReply(probe));
