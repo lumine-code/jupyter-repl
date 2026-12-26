@@ -1,3 +1,5 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Node fetch renderer compatibility", () => {
   it("loads standard Node Request, Headers, Response and streaming bodies without mutating Performance", async () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "performance");
@@ -8,10 +10,10 @@ describe("Node fetch renderer compatibility", () => {
       headers: new Headers({ Cookie: "scratch=1" }),
       body: "body",
     });
-    expect(request.headers.get("Cookie")).toBe("scratch=1");
-    expect(await request.text()).toBe("body");
+    assert.equal(request.headers.get("Cookie"), "scratch=1");
+    assert.equal(await request.text(), "body");
     const response = new Response(Readable.from([Buffer.from([0, 255])]));
-    expect(Array.from(new Uint8Array(await response.arrayBuffer()))).toEqual([0, 255]);
-    expect(Object.getOwnPropertyDescriptor(globalThis, "performance")).toEqual(original);
+    assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())), [0, 255]);
+    assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, "performance"), original);
   });
 });

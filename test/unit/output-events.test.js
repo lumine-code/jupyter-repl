@@ -1,7 +1,9 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("canonical output event reduction", () => {
   let reduceOutputEvents;
   beforeEach(() => {
-    ({ reduceOutputEvents } = require("../lib/output-utils"));
+    ({ reduceOutputEvents } = require("../../lib/output-utils"));
   });
 
   it("keeps a deferred clear until the next output and preserves input records", () => {
@@ -9,10 +11,13 @@ describe("canonical output event reduction", () => {
       Object.freeze({ output_type: "stream", name: "stdout", text: "old" }),
       Object.freeze({ output_type: "clear_output", wait: true }),
     ];
-    expect(reduceOutputEvents(events)[0].text).toBe("old");
+    assert.equal(reduceOutputEvents(events)[0].text, "old");
     events.push(Object.freeze({ output_type: "stream", name: "stdout", text: "new" }));
-    expect(reduceOutputEvents(events).map((output) => output.text)).toEqual(["new"]);
-    expect(events[0].text).toBe("old");
+    assert.deepEqual(
+      reduceOutputEvents(events).map((output) => output.text),
+      ["new"],
+    );
+    assert.equal(events[0].text, "old");
   });
 
   it("updates every matching display in one run without appending an update record", () => {
@@ -30,9 +35,12 @@ describe("canonical output event reduction", () => {
         transient: { display_id: "shared" },
       },
     ]);
-    expect(result.length).toBe(2);
-    expect(result.map((output) => output.data["text/plain"])).toEqual(["after", "after"]);
-    expect(display.data["text/plain"]).toBe("before");
+    assert.equal(result.length, 2);
+    assert.deepEqual(
+      result.map((output) => output.data["text/plain"]),
+      ["after", "after"],
+    );
+    assert.equal(display.data["text/plain"], "before");
   });
 
   it("merges streams across arbitrary chunk boundaries and clears immediately", () => {
@@ -43,7 +51,7 @@ describe("canonical output event reduction", () => {
       { output_type: "stream", name: "stdout", text: "12" },
       { output_type: "stream", name: "stdout", text: "3\nnext" },
     ]);
-    expect(result.length).toBe(1);
-    expect(result[0].text).toBe("123def\nnext");
+    assert.equal(result.length, 1);
+    assert.equal(result[0].text, "123def\nnext");
   });
 });

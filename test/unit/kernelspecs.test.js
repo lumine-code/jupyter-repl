@@ -1,9 +1,11 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const { findAll } = require("../lib/kernelspecs");
-const { dataDirs, runtimeDir, resetSysPrefixCache } = require("../lib/jupyter-paths");
+const { findAll } = require("../../lib/kernelspecs");
+const { dataDirs, runtimeDir, resetSysPrefixCache } = require("../../lib/jupyter-paths");
 
 // Kernel discovery used to come from nteract's `kernelspecs`/`jupyter-paths`,
 // which were abandoned in 2021 and probed directories with the runtime
@@ -58,21 +60,21 @@ describe("kernel discovery", () => {
     it("puts JUPYTER_PATH ahead of the user data directory", () => {
       process.env.JUPYTER_PATH = root;
       const dirs = dataDirs();
-      expect(dirs[0]).toBe(root);
-      expect(dirs.length).toBeGreaterThan(1);
+      assert.equal(dirs[0], root);
+      assert.ok(dirs.length > 1);
     });
 
     it("treats JUPYTER_PATH as a delimiter-separated list", () => {
       const second = path.join(root, "second");
       process.env.JUPYTER_PATH = [root, second].join(path.delimiter);
       const dirs = dataDirs();
-      expect(dirs[0]).toBe(root);
-      expect(dirs[1]).toBe(second);
+      assert.equal(dirs[0], root);
+      assert.equal(dirs[1], second);
     });
 
     it("returns absolute paths only", () => {
       for (const dir of dataDirs()) {
-        expect(path.isAbsolute(dir)).toBe(true);
+        assert.equal(path.isAbsolute(dir), true);
       }
     });
   });
@@ -80,11 +82,11 @@ describe("kernel discovery", () => {
   describe("runtimeDir", () => {
     it("prefers JUPYTER_RUNTIME_DIR", () => {
       process.env.JUPYTER_RUNTIME_DIR = root;
-      expect(runtimeDir()).toBe(root);
+      assert.equal(runtimeDir(), root);
     });
 
     it("falls back to a runtime directory under the user data directory", () => {
-      expect(path.basename(runtimeDir())).toBe("runtime");
+      assert.equal(path.basename(runtimeDir()), "runtime");
     });
   });
 
@@ -103,11 +105,11 @@ describe("kernel discovery", () => {
 
       const found = await findAll();
 
-      expect(found[ALPHA].spec.display_name).toBe("Alpha");
-      expect(found[ALPHA].spec.argv).toEqual(["alpha"]);
-      expect(found[ALPHA].name).toBe(ALPHA);
-      expect(found[ALPHA].resources_dir).toBe(path.join(root, "kernels", ALPHA));
-      expect(found[BETA].spec.display_name).toBe("Beta");
+      assert.equal(found[ALPHA].spec.display_name, "Alpha");
+      assert.deepEqual(found[ALPHA].spec.argv, ["alpha"]);
+      assert.equal(found[ALPHA].name, ALPHA);
+      assert.equal(found[ALPHA].resources_dir, path.join(root, "kernels", ALPHA));
+      assert.equal(found[BETA].spec.display_name, "Beta");
     });
 
     it("discovers kernels from the explicit Jupyter data directory", async () => {
@@ -121,8 +123,8 @@ describe("kernel discovery", () => {
 
       const found = await findAll();
 
-      expect(found[ALPHA].spec.display_name).toBe("User Data Kernel");
-      expect(found[ALPHA].resources_dir).toBe(resourceDir);
+      assert.equal(found[ALPHA].spec.display_name, "User Data Kernel");
+      assert.equal(found[ALPHA].resources_dir, resourceDir);
     });
 
     if (process.platform !== "win32" && process.platform !== "darwin") {
@@ -135,14 +137,14 @@ describe("kernel discovery", () => {
           JSON.stringify({ display_name: "XDG Kernel" }),
         );
         const userKernels = await findAll();
-        expect(userKernels[ALPHA].spec.display_name).toBe("XDG Kernel");
-        expect(userKernels[ALPHA].resources_dir).toBe(resourceDir);
+        assert.equal(userKernels[ALPHA].spec.display_name, "XDG Kernel");
+        assert.equal(userKernels[ALPHA].resources_dir, resourceDir);
 
         const preferred = path.join(root, "preferred");
         process.env.JUPYTER_PATH = preferred;
         writeKernel(preferred, ALPHA, JSON.stringify({ display_name: "Preferred Kernel" }));
         const overridden = await findAll();
-        expect(overridden[ALPHA].spec.display_name).toBe("Preferred Kernel");
+        assert.equal(overridden[ALPHA].spec.display_name, "Preferred Kernel");
       });
     }
 
@@ -153,8 +155,8 @@ describe("kernel discovery", () => {
 
       const found = await findAll();
 
-      expect(found[BETA]).toBeUndefined();
-      expect(found[ALPHA]).toBeDefined();
+      assert.equal(found[BETA], undefined);
+      assert.notEqual(found[ALPHA], undefined);
     });
 
     it("skips a malformed kernel.json without losing the others", async () => {
@@ -165,8 +167,8 @@ describe("kernel discovery", () => {
       const found = await findAll();
 
       // One broken install must not hide every other kernel on the machine.
-      expect(found[BETA]).toBeUndefined();
-      expect(found[ALPHA]).toBeDefined();
+      assert.equal(found[BETA], undefined);
+      assert.notEqual(found[ALPHA], undefined);
     });
 
     it("skips valid JSON that cannot describe a kernel", async () => {
@@ -182,14 +184,17 @@ describe("kernel discovery", () => {
       writeKernel(root, ALPHA, JSON.stringify({ display_name: "Alpha" }));
       process.env.JUPYTER_PATH = root;
       const found = await findAll();
-      expect(found[ALPHA]).toBeDefined();
-      expect(Object.keys(found).filter((name) => name.startsWith(BETA))).toEqual([]);
+      assert.notEqual(found[ALPHA], undefined);
+      assert.deepEqual(
+        Object.keys(found).filter((name) => name.startsWith(BETA)),
+        [],
+      );
     });
 
     it("resolves without throwing when a data directory does not exist", async () => {
       process.env.JUPYTER_PATH = path.join(root, "nonexistent");
       const found = await findAll();
-      expect(found[ALPHA]).toBeUndefined();
+      assert.equal(found[ALPHA], undefined);
     });
 
     it("lets an earlier data directory shadow a later one of the same name", async () => {
@@ -201,7 +206,7 @@ describe("kernel discovery", () => {
 
       const found = await findAll();
 
-      expect(found[ALPHA].spec.display_name).toBe("Preferred");
+      assert.equal(found[ALPHA].spec.display_name, "Preferred");
     });
   });
 });

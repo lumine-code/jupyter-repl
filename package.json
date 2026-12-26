@@ -57,7 +57,9 @@
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
-    "test": "lumine --test spec",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:integration": "lumine --test spec",
     "test:zeromq": "node script/check-zeromq.js",
     "test:kernel-lifecycle": "node script/check-kernel-lifecycle.js",
     "test:process-diagnostics": "node --test script/process-diagnostics.test.js",
