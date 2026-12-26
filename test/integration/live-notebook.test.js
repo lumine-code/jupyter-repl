@@ -1,4 +1,4 @@
-const { describe, afterEach, it } = require("node:test");
+const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -14,17 +14,87 @@ describe(
       process.env.LUMINE_TEST_LIVE_NOTEBOOK !== "true" && "Requires LUMINE_TEST_LIVE_NOTEBOOK=true",
   },
   () => {
-    let directory, notebook, kernel, transport, previousRuntime;
+    let directory, ipythonDirectory, notebook, editor, kernel, peer, transport, previousRuntime;
     const python = process.env.LUMINE_TEST_PYTHON || "python";
+
+    beforeEach(async () => {
+      directory = notebook = editor = kernel = peer = transport = null;
+      previousRuntime = process.env.JUPYTER_RUNTIME_DIR;
+      const pythonPackage = await lumine.packages.activatePackage("language-python");
+      await pythonPackage.resourceLoadPromise;
+      directory = fs.mkdtempSync(path.join(os.tmpdir(), "lumine-live-notebook-"));
+      ipythonDirectory = path.join(directory, "ipython");
+      fs.mkdirSync(path.join(ipythonDirectory, "profile_live", "startup"), { recursive: true });
+      process.env.JUPYTER_RUNTIME_DIR = directory;
+    });
+
+    function connect(Transport, spec, grammar, options) {
+      return new Promise((resolve, reject) => {
+        let client;
+        const timer = setTimeout(() => {
+          client?.destroy();
+          reject(new Error("The notebook kernel did not become ready in 30 seconds"));
+        }, 30000);
+        try {
+          client = new Transport(spec, grammar, options, () => {
+            clearTimeout(timer);
+            resolve(client);
+          });
+        } catch (error) {
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
+    }
+
+    async function startKernel(grammar) {
+      const ZMQKernel = require("../../lib/zmq-kernel");
+      const Kernel = require("../../lib/kernel");
+      transport = await connect(
+        ZMQKernel,
+        {
+          name: "python3",
+          display_name: "Python 3",
+          language: "python",
+          argv: [
+            python,
+            "-m",
+            "ipykernel_launcher",
+            "-f",
+            "{connection_file}",
+            "--profile=live",
+            `--HistoryManager.hist_file=${path.join(directory, "history.sqlite")}`,
+          ],
+        },
+        grammar,
+        {
+          cwd: directory,
+          stdio: ["ignore", "pipe", "pipe"],
+          env: {
+            IPYTHONDIR: ipythonDirectory,
+            JUPYTER_CONFIG_DIR: path.join(directory, "jupyter"),
+            MPLCONFIGDIR: path.join(directory, "matplotlib"),
+            PYTHONSTARTUP: "",
+            PYTHONNOUSERSITE: "1",
+          },
+        },
+      );
+      kernel = new Kernel(transport);
+    }
 
     afterEach(
       async () => {
         const child = transport?.kernelProcess;
         try {
-          if (kernel) await kernel.shutdownAndDestroy();
-          if (transport) await transport._killProcessTree(child);
+          try {
+            peer?.destroy();
+            if (kernel) await kernel.shutdownAndDestroy();
+          } finally {
+            if (child) await transport._killProcessTree(child);
+          }
         } finally {
           transport?.destroy();
+          editor?.destroy();
           if (notebook && !notebook._destroyed) notebook.destroy();
           if (previousRuntime === undefined) delete process.env.JUPYTER_RUNTIME_DIR;
           else process.env.JUPYTER_RUNTIME_DIR = previousRuntime;
@@ -38,13 +108,6 @@ describe(
       "executes, persists rich output, recovers from errors and restarts without old state",
       { timeout: 120000 },
       async () => {
-        const pythonPackage = await lumine.packages.activatePackage("language-python");
-        await pythonPackage.resourceLoadPromise;
-        previousRuntime = process.env.JUPYTER_RUNTIME_DIR;
-        directory = fs.mkdtempSync(path.join(os.tmpdir(), "lumine-live-notebook-"));
-        const ipythonDirectory = path.join(directory, "ipython");
-        fs.mkdirSync(path.join(ipythonDirectory, "profile_live", "startup"), { recursive: true });
-        process.env.JUPYTER_RUNTIME_DIR = directory;
         const version = execFileSync(
           python,
           ["-c", "import platform; print(platform.python_version())"],
@@ -96,52 +159,7 @@ describe(
           assert.equal(target.executable, true);
           assert.equal(target.source, source);
         }
-        const ZMQKernel = require("../../lib/zmq-kernel");
-        const Kernel = require("../../lib/kernel");
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => {
-            transport?.destroy();
-            reject(new Error("The notebook kernel did not become ready in 30 seconds"));
-          }, 30000);
-          try {
-            transport = new ZMQKernel(
-              {
-                name: "python3",
-                display_name: "Python 3",
-                language: "python",
-                argv: [
-                  python,
-                  "-m",
-                  "ipykernel_launcher",
-                  "-f",
-                  "{connection_file}",
-                  "--profile=live",
-                  `--HistoryManager.hist_file=${path.join(directory, "history.sqlite")}`,
-                ],
-              },
-              adapter.getKernelGrammar(),
-              {
-                cwd: directory,
-                stdio: ["ignore", "pipe", "pipe"],
-                env: {
-                  IPYTHONDIR: ipythonDirectory,
-                  JUPYTER_CONFIG_DIR: path.join(directory, "jupyter"),
-                  MPLCONFIGDIR: path.join(directory, "matplotlib"),
-                  PYTHONSTARTUP: "",
-                  PYTHONNOUSERSITE: "1",
-                },
-              },
-              () => {
-                clearTimeout(timer);
-                resolve();
-              },
-            );
-          } catch (error) {
-            clearTimeout(timer);
-            reject(error);
-          }
-        });
-        kernel = new Kernel(transport);
+        await startKernel(adapter.getKernelGrammar());
         const integration = require("../../lib/adapter-integration");
         integration.activateAdapterIntegration();
         assert.equal(
@@ -238,6 +256,105 @@ describe(
           notebook.document.cells.map((cell) => cell.outputs),
           saved.cells.map((cell) => cell.outputs),
         );
+      },
+    );
+
+    it(
+      "runs one IPython shortcut and refreshes each client's watch exactly once",
+      { timeout: 90000 },
+      async (t) => {
+        globalThis.attachToDOM(lumine.workspace.getElement());
+        const grammar = await lumine.packages.activatePackage("language-ipython");
+        await grammar.resourceLoadPromise;
+        await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
+        await lumine.packages.activatePackage("jupyter-cells");
+        const watches = (
+          await lumine.packages.activatePackage("jupyter-watches")
+        ).mainModule.getSession();
+        const filename = path.join(directory, "shared.ipy");
+        const assignment = "answer = 40";
+        fs.writeFileSync(filename, `# %%\n${assignment}\n`);
+        editor = await lumine.workspace.open(filename);
+        const language = editor.getGrammar();
+        assert.equal(language.scopeName, "source.python.ipy");
+        editor.setCursorBufferPosition([1, 0]);
+        assert.equal(editor.getSelections().length, 1);
+        editor.getElement().focus();
+        await startKernel(language);
+        const store = require("../../lib/store");
+        store.newKernel(kernel, filename, editor, language);
+        store.updateEditor(editor);
+        store.updateActivePaneItem(editor);
+
+        // Only the transport that spawned this test's child owns its process
+        // and connection file. The peer has its own sockets and session ID.
+        const Kernel = require("../../lib/kernel");
+        const ZMQKernel = require("../../lib/zmq-kernel");
+        class Peer extends ZMQKernel {
+          async _launchInitialGeneration() {
+            return { config: transport.connection };
+          }
+          monitorNotifications() {}
+          _executeStartupCode() {}
+        }
+        const second = await connect(Peer, transport.kernelSpec, language, {});
+        second.ownsKernelProcess = false;
+        peer = new Kernel(second);
+        assert.notEqual(second.sessionId, transport.sessionId);
+
+        const expressions = ["answer + 1", "answer + 2"];
+        const expected = new Set([assignment, ...expressions]);
+        const observers = [];
+        let extra = false;
+        for (const [i, client] of [kernel, peer].entries()) {
+          const send = client.transport.execute.bind(client.transport);
+          t.mock.method(client.transport, "execute", (code, ...args) => {
+            // Block the first duplicate before it reaches the kernel. A
+            // failing implementation must never leave a feedback loop running.
+            if (!expected.delete(code.trim())) {
+              extra = true;
+              for (const watch of observers) if (watch.isWatching) watch.toggleWatching();
+              throw new Error("Unexpected repeated execution");
+            }
+            return send(code, ...args);
+          });
+          const session = client.getPluginWrapper();
+          const watch = watches.storeFor(session).createWatch();
+          t.after(() => watches.forget(session));
+          observers.push(watch);
+          // Enable while empty: only the user command should start this run.
+          watch.toggleWatching();
+          watch.setCode(expressions[i]);
+        }
+
+        const binding = lumine.keymaps.add("live-ipy-run", {
+          "lumine-text-editor:not([mini])": { f7: "jupyter-repl:run" },
+        });
+        t.after(() => binding.dispose());
+        const key = lumine.keymaps.constructor.buildKeydownEvent("f7", {
+          target: editor.getElement(),
+        });
+        assert.equal(key.repeat, false);
+        lumine.keymaps.handleKeyboardEvent(key);
+        assert.equal(key.defaultPrevented, true);
+        await globalThis.conditionPromise(
+          () => extra || observers.every((watch) => watch.lastSettledAt),
+          "both clients to finish their watches",
+          15000,
+        );
+        // Allow a sibling idle to trigger another debounced refresh if it
+        // has been mistaken for a second user command.
+        await new Promise((resolve) =>
+          setTimeout(resolve, 2 * Kernel.WATCH_REFETCH_DEBOUNCE_MS + 50),
+        );
+        assert.equal(extra, false);
+        assert.equal(expected.size, 0);
+        assert.equal(kernel.executionCount, 1);
+        assert.equal(peer.executionCount, 1);
+        for (const [i, watch] of observers.entries()) {
+          assert.equal(watch.outputStore.runs, 1);
+          assert.equal(watch.outputStore.outputs.at(-1)?.data?.["text/plain"], String(41 + i));
+        }
       },
     );
   },

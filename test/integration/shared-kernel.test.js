@@ -9,8 +9,7 @@ const ZMQKernel = require("../../lib/zmq-kernel");
 // broadcast, so every client's output and status arrives on our socket too.
 // Ownership decides where a message may act: output and callbacks are strictly
 // ours — a console's results must never land in our result bubbles — while
-// status, the execution count, and the timer describe the kernel process
-// itself, so every client's traffic drives them.
+// ordinary cells from every client drive the status, count and timer.
 
 const OURS = "11111111-1111-1111-1111-111111111111";
 const THEIRS = "22222222-2222-2222-2222-222222222222";
@@ -113,6 +112,61 @@ describe("a kernel shared with another client", () => {
   });
 
   describe("execution state", () => {
+    it("keeps a second client's watch from triggering another refresh", async () => {
+      const peer = bareKernel();
+      peer.sessionId = THEIRS;
+      const sent = Promise.withResolvers();
+      peer.shellSocket = {
+        async send(message) {
+          sent.resolve(message);
+        },
+      };
+      const received = [];
+      peer.executeWatch("watched_value", (message) => received.push(message.header.msg_type), {
+        priority: "background",
+      });
+      const { header, content } = await sent.promise;
+      const id = header.msg_id;
+      assert.equal(content.store_history, false);
+      assert.equal(header.session, THEIRS);
+      kernel.executionCount = 5;
+      const output = outputStore();
+      kernel.setLastOutputStore(output);
+      const broadcast = (message) => {
+        kernel.onIOMessage(message);
+        peer.onIOMessage(message);
+      };
+      broadcast(statusMessage(THEIRS, "busy", id));
+      assert.equal(kernel._reportedExecutionState, "busy");
+      broadcast({
+        header: { msg_type: "execute_input", msg_id: "input" },
+        parent_header: header,
+        content: { code: content.code, execution_count: 6 },
+      });
+      broadcast(streamMessage(THEIRS, id));
+      peer.onShellMessage({
+        header: { msg_type: "execute_reply", msg_id: "reply" },
+        parent_header: header,
+        content: { status: "ok" },
+      });
+      broadcast(statusMessage(THEIRS, "idle", id));
+      assert.deepEqual(received, ["status", "execute_input", "stream", "execute_reply", "status"]);
+      assert.equal(peer.executionCallbacks[id], undefined);
+      assert.equal(kernel._reportedExecutionState, "idle");
+      assert.deepEqual(output.outputs, []);
+      assert.equal(kernel.executionCount, 5);
+      assert.deepEqual(kernel.states, []);
+
+      // The marker is still visible after retirement and without a session.
+      broadcast(statusMessage(undefined, "busy", id));
+      broadcast(statusMessage(undefined, "idle", id));
+      assert.deepEqual(peer.states, []);
+      assert.deepEqual(kernel.states, []);
+      kernel.onIOMessage(statusMessage(THEIRS, "busy"));
+      kernel.onIOMessage(statusMessage(THEIRS, "idle"));
+      assert.deepEqual(kernel.states, ["busy", "idle"]);
+    });
+
     it("follows another client's status — the state is the kernel's", () => {
       kernel.onIOMessage(statusMessage(THEIRS, "busy"));
       kernel.onIOMessage(statusMessage(THEIRS, "idle"));
@@ -226,6 +280,21 @@ describe("a shell send that fails outright", () => {
         throw new Error("socket closed");
       },
     };
+  });
+
+  it("settles a failed query without leaking a late idle into a user's running cell", async () => {
+    const finished = Promise.withResolvers();
+    const replies = [];
+    kernel.executeWatch("watched_value", (message) => {
+      replies.push(message);
+      if (message.header.msg_type === "status") finished.resolve(message.parent_header.msg_id);
+    });
+    const id = await finished.promise;
+    assert.equal(replies[0].content.ename, "SendError");
+    assert.equal(kernel.executionCallbacks[id], undefined);
+    kernel.onIOMessage(statusMessage(THEIRS, "busy"));
+    kernel.onIOMessage(statusMessage(OURS, "idle", id));
+    assert.deepEqual(kernel.states, ["busy"]);
   });
 
   it("settles the request the kernel never received", async () => {

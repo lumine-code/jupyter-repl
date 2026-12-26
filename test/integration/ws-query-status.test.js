@@ -22,14 +22,16 @@ function signal() {
 function connection() {
   const value = {
     clientId: "our-client",
+    username: "test-user",
+    subshellId: "our-subshell",
     status: "idle",
     statusChanged: signal(),
     connectionStatusChanged: signal(),
     iopubMessage: signal(),
     anyMessage: signal(),
     requests: [],
-    send(type, content) {
-      const msg = {
+    send(type, content, message) {
+      const msg = message ?? {
         channel: "shell",
         header: {
           msg_id: `request-${this.requests.length}`,
@@ -59,6 +61,10 @@ function connection() {
     },
     requestExecute(content) {
       return this.send("execute_request", content).future;
+    },
+    sendShellMessage(message, expectReply) {
+      assert.equal(expectReply, true);
+      return this.send(message.header.msg_type, message.content, message).future;
     },
     reply(record, content) {
       const msg = {
@@ -228,6 +234,88 @@ describe("remote query status ownership", () => {
     assert.equal(session.executionStartTime, null);
     assert.equal(transport._queryRequests.size, 0);
     ownership.dispose();
+  });
+
+  it("marks query traffic for other clients and ignores late query idles", async () => {
+    const sent = Promise.withResolvers();
+    remote.anyMessage.connect((_sender, event) => {
+      if (event.direction === "send") sent.resolve(event.msg);
+    });
+    const handle = session.request({
+      type: "execute",
+      purpose: "query",
+      priority: "background",
+      code: "watched_value",
+    });
+    const message = await sent.promise;
+    assert.partialDeepStrictEqual(message, {
+      channel: "shell",
+      header: {
+        msg_type: "execute_request",
+        session: remote.clientId,
+        username: remote.username,
+        subshell_id: remote.subshellId,
+      },
+      content: {
+        code: "watched_value",
+        store_history: false,
+        allow_stdin: false,
+        silent: false,
+        stop_on_error: false,
+        user_expressions: {},
+      },
+    });
+    const [record] = remote.requests;
+    remote.reply(record, { status: "ok" });
+    state(record, "idle");
+    assert.equal((await handle.done).status, "ok");
+    assert.equal(transport._queryRequests.size, 0);
+
+    const states = [];
+    session.onDidChangeExecutionState((value) => states.push(value));
+    for (const owner of ["other-client", undefined]) {
+      const parent = { ...message.header, session: owner };
+      state(record, "busy", parent);
+      remote.iopub(record, "execute_input", { execution_count: 7 }, parent);
+      state(record, "idle", parent);
+    }
+    assert.deepEqual(states, []);
+    assert.equal(session.executionCount, 0);
+
+    const cell = { ...message.header, session: "other-client", msg_id: "external-cell" };
+    state(record, "busy", cell);
+    remote.iopub(record, "execute_input", { execution_count: 8 }, cell);
+    state(record, "idle");
+    assert.equal(session.executionState, "busy");
+    state(record, "idle", cell);
+    assert.deepEqual(states, ["busy", "idle"]);
+    assert.equal(session.executionCount, 8);
+  });
+
+  it("does not resend a rejected query through the ordinary execution API", async (t) => {
+    const send = t.mock.method(remote, "sendShellMessage", () => {
+      throw new Error("transport unavailable");
+    });
+    const execute = t.mock.method(remote, "requestExecute");
+    const result = await session.request({ type: "execute", purpose: "query", code: "value" }).done;
+    assert.equal(result.error.ename, "SendError");
+    assert.equal(send.mock.callCount(), 1);
+    assert.equal(execute.mock.callCount(), 0);
+    assert.equal(transport._queryRequests.size, 0);
+  });
+
+  it("retires a failed query future while its late status remains suppressed", async () => {
+    const handle = session.request({ type: "execute", purpose: "query", code: "value" });
+    await globalThis.conditionPromise(() => remote.requests.length === 1);
+    const [record] = remote.requests;
+    assert.equal(transport._queryRequests.size, 1);
+    record.reject(new Error("lost connection"));
+    assert.equal((await handle.done).status, "unknown");
+    assert.equal(transport._queryRequests.size, 0);
+    state(record, "busy");
+    state(record, "idle");
+    assert.equal(session.executionState, "idle");
+    assert.equal(kernel._watchCallbackTimer, null);
   });
 
   it("preserves another client's status even when its parent id collides with an owned query", async () => {
