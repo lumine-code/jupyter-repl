@@ -11,7 +11,7 @@
  * Electron context.
  */
 const etch = require("@lumine-code/etch");
-const cloneDeep = require("lodash/cloneDeep");
+const { deserialize, serialize } = require("node:v8");
 
 const runtime = require("../../plotly-loader");
 const htmlFigures = new WeakMap();
@@ -113,14 +113,16 @@ class PlotlyTransform {
 
   readFigure() {
     try {
-      const figure =
-        typeof this.props.data === "string" ? JSON.parse(this.props.data) : this.props.data;
+      const { data } = this.props;
+      const parsed = typeof data === "string";
+      const figure = parsed ? JSON.parse(data) : data;
       if (!figure || typeof figure !== "object" || Array.isArray(figure)) {
         throw new TypeError("This output does not contain a Plotly figure.");
       }
-      // Plotly mutates trace objects even when the top-level figure is not
-      // frozen. The kernel output stays intact for other views and export.
-      this.figure = cloneDeep(figure);
+      // Plotly mutates traces. JSON.parse already owns its result. For object
+      // inputs V8 also copies typed array data backed by SharedArrayBuffer,
+      // which structuredClone would leave shared with the kernel output.
+      this.figure = parsed ? figure : deserialize(serialize(figure));
       this.plotError = null;
     } catch (error) {
       this.figure = null;

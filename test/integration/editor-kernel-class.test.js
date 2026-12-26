@@ -83,6 +83,69 @@ describe("the jupyter-kernel editor class", () => {
     return filePath;
   }
 
+  it("coalesces embedded grammar updates only during the current visit to an editor", async (t) => {
+    const markdown = await lumine.packages.activatePackage("language-gfm");
+    await markdown.resourceLoadPromise;
+    const other = await openEditor(write("other.txt"));
+    const editor = await openEditor(write("first.md"));
+    editor.setGrammar(lumine.grammars.grammarForScopeName("source.gfm"));
+    const pane = lumine.workspace.paneForItem(editor);
+    const update = t.mock.method(store, "setGrammar", () => {});
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
+    try {
+      editor.setCursorBufferPosition([0, 1]);
+      t.mock.timers.tick(50);
+      editor.setCursorBufferPosition([0, 2]);
+      t.mock.timers.tick(74);
+      assert.equal(update.mock.callCount(), 0);
+      t.mock.timers.tick(1);
+      assert.deepEqual(globalThis.callArgs(update), [[editor]]);
+
+      editor.setCursorBufferPosition([0, 3]);
+      pane.activateItem(other);
+      pane.activateItem(editor);
+      update.mock.resetCalls();
+      t.mock.timers.tick(75);
+      assert.equal(update.mock.callCount(), 0);
+
+      editor.setCursorBufferPosition([0, 4]);
+      store.subscriptions.dispose();
+      update.mock.resetCalls();
+      t.mock.timers.tick(75);
+      assert.equal(update.mock.callCount(), 0);
+    } finally {
+      t.mock.timers.reset();
+    }
+  });
+
+  it("tracks grammar changes on the active editor and cancels work when it closes", async (t) => {
+    const markdown = await lumine.packages.activatePackage("language-gfm");
+    await markdown.resourceLoadPromise;
+    const editor = await openEditor(write("dynamic.txt"));
+    const update = t.mock.method(store, "setGrammar", () => {});
+    editor.setGrammar(lumine.grammars.grammarForScopeName("source.gfm"));
+    update.mock.resetCalls();
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      editor.setCursorBufferPosition([0, 1]);
+      t.mock.timers.tick(75);
+      assert.deepEqual(globalThis.callArgs(update), [[editor]]);
+      editor.setCursorBufferPosition([0, 2]);
+      editor.setGrammar(lumine.grammars.grammarForScopeName("text.plain"));
+      update.mock.resetCalls();
+      t.mock.timers.tick(75);
+      assert.equal(update.mock.callCount(), 0);
+      editor.setGrammar(lumine.grammars.grammarForScopeName("source.gfm"));
+      editor.setCursorBufferPosition([0, 3]);
+      editor.destroy();
+      update.mock.resetCalls();
+      t.mock.timers.tick(75);
+      assert.equal(update.mock.callCount(), 0);
+    } finally {
+      t.mock.timers.reset();
+    }
+  });
+
   it("marks an editor whose file has a running kernel, and leaves the others alone", async () => {
     const withKernel = await openEditor(write("with.py"));
     const withoutKernel = await openEditor(write("without.py"));

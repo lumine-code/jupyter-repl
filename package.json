@@ -373,7 +373,6 @@
     "anser": "^2.4.0",
     "cross-spawn": "^7.1.2",
     "jupyter-matplotlib": "^0.12.0",
-    "lodash": "^4.18.1",
     "natural-compare-lite": "^1.4.1",
     "node-fetch": "^3.3.2",
     "plotly.js-dist": "^4.4.0",

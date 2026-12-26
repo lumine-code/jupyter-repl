@@ -67,6 +67,46 @@ describe("Plotly output lifecycle", () => {
     assert.deepEqual(original, figure());
   });
 
+  for (const Memory of [ArrayBuffer, SharedArrayBuffer]) {
+    it(`isolates typed series and offset views backed by ${Memory.name}`, async () => {
+      const source = new Float64Array(new Memory(4 * Float64Array.BYTES_PER_ELEMENT));
+      source.set([10, 20, 30, 40]);
+      const x = source.subarray(1, 3);
+      const y = new Uint16Array([5, 6]);
+      component = new PlotlyTransform({ data: { data: [{ x, y }], layout: {} } });
+      await component.plotPromise;
+      const [trace] = plotly.newPlot.mock.calls[0].arguments[1];
+      assert.ok(trace.x instanceof Float64Array);
+      assert.ok(trace.y instanceof Uint16Array);
+      assert.deepEqual([...trace.x], [20, 30]);
+      trace.x[0] = 0;
+      trace.y[1] = 0;
+      assert.deepEqual([...source], [10, 20, 30, 40]);
+      assert.deepEqual([...y], [5, 6]);
+    });
+  }
+
+  it("rejects executable figure fields before loading Plotly", async (t) => {
+    const callback = t.mock.fn();
+    component = new PlotlyTransform({
+      data: { data: [{ x: [1], callback }], layout: {} },
+      fallback: "plain chart",
+    });
+    await component.plotPromise;
+    assert.equal(component.getFigure(), null);
+    assert.equal(runtime.load.mock.callCount(), 0);
+    assert.equal(callback.mock.callCount(), 0);
+    assert.equal(component.element.querySelector(".output-text").textContent, "plain chart");
+  });
+
+  it("parses a JSON figure into a fresh object with working chart controls", async () => {
+    component = new PlotlyTransform({ data: JSON.stringify(figure()) });
+    await component.plotPromise;
+    const [, traces, , options] = plotly.newPlot.mock.calls[0].arguments;
+    assert.deepEqual(traces, figure().data);
+    assert.equal(options.modeBarButtonsToAdd[0].click, component.downloadImage);
+  });
+
   it("does not replot an unchanged figure during a parent redraw", async () => {
     const data = figure();
     component = new PlotlyTransform({ data });
