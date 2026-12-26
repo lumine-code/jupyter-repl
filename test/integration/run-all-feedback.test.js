@@ -75,8 +75,9 @@ describe("batch inline feedback", () => {
     require("../helpers/session").wrapSession(fakeKernel);
   });
 
-  afterEach(() => {
+  afterEach((t) => {
     markers.clear();
+    t.mock.timers.reset();
     store.markersMapping.delete(editor.id);
     store.kernelMapping.delete(filePath);
     store.updateEditor(previousEditor);
@@ -87,7 +88,7 @@ describe("batch inline feedback", () => {
   });
 
   it("reserves all positions, preserves fast results, and X-marks skipped blocks", async (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
 
     const batchPromise = result.createResultBatch({ editor, kernel: fakeKernel, markers }, [
       { code: "first()", row: 0, cellType: "code" },

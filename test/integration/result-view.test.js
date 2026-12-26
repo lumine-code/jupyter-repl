@@ -579,13 +579,12 @@ describe("measuring after attachment", () => {
   });
 
   it("asks the editor to re-measure the decoration once per content change", async (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: 100000 });
-
     // The bubble's content streams into a detached element, where no resize
     // observer fires — without an explicit invalidation the editor keeps the
     // queued icon's height and the document grows bubble by bubble as
     // scrolling reveals them.
     const { editor, view } = await openResults(t);
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
     const invalidations = t.mock.method(
       editor.element,
       "invalidateBlockDecorationDimensions",
@@ -777,9 +776,12 @@ describe("a bubble whose content resizes itself", () => {
     t.mock.method(Date, "now", () => now);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     view?.destroy();
     editor?.destroy();
+    // Let the shared bubble measurement batch release this editor before
+    // the workspace reset discards its scheduled document update.
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
     view = null;
     editor = null;
     deliver = null;

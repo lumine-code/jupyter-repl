@@ -34,11 +34,12 @@ describe("the shared result pipeline", () => {
     t.mock.method(lumine.workspace, "showDockItem", () => {});
   });
 
-  afterEach(() => {
+  afterEach((t) => {
     try {
       markers.clear();
     } finally {
       try {
+        t.mock.timers.reset();
         editor.destroy();
       } finally {
         lumine.config.set("jupyter-repl.outputAreaDefault", previousDefault);
@@ -300,7 +301,7 @@ describe("the shared result pipeline", () => {
   });
 
   it("settles send failures and renders the error through every result sink", async (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
 
     kernel.execute.mock.mockImplementation(() => {
       throw new Error("send failed");

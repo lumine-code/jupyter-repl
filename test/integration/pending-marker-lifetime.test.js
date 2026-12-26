@@ -21,16 +21,17 @@ describe("Pending result marker ownership", () => {
     kernel = new Kernel(transport);
     store.newKernel(kernel, `Unsaved Editor ${editor.id}`, editor, editor.getGrammar());
   });
-  afterEach(async () => {
+  afterEach(async (t) => {
     markers.clear();
     kernel.destroy();
+    t.mock.timers.reset();
     editor.destroy();
     await lumine.packages.deactivatePackage("jupyter-repl");
   });
   const reserve = () =>
     result.createPendingResult({ editor, kernel, markers }, { row: 0, cellType: "code" });
   it("does not recreate a delayed result in the retired marker store after package deactivation", async (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
 
     reserve();
     assert.equal(markers.markers.size, 0);
@@ -41,7 +42,7 @@ describe("Pending result marker ownership", () => {
     assert.equal(store.markersMapping.has(editor.id), false);
   });
   it("keeps a live reservation and allows a normal clear followed by another result", (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
 
     reserve();
     t.mock.timers.tick(20);
