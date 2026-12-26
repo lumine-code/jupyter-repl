@@ -436,14 +436,7 @@ describe("jupyter.kernel service", () => {
   it("maps a wrapper back to the files its kernel serves", (t) => {
     const internal = fakeInternalKernel();
     store.runningKernels = [internal];
-    t.mock.method(
-      store,
-      "getFilesForKernel",
-      (
-        (value) => () =>
-          value
-      )(["/tmp/a.py"]),
-    );
+    t.mock.method(store, "getFilesForKernel", globalThis.mockResult.value(["/tmp/a.py"]));
 
     assert.deepEqual(provider.getFilesForKernel(internal.getPluginWrapper()), ["/tmp/a.py"]);
     // A wrapper this window does not know about has no files, and no throw.

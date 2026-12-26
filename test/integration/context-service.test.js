@@ -107,10 +107,7 @@ describe("source context ownership", () => {
     const editor = await lumine.workspace.open();
     const grammar = lumine.grammars.grammarForScopeName("text.plain");
     const cells = t.mock.fn(
-      (
-        (value) => () =>
-          value
-      )([
+      globalThis.mockResult.value([
         [0, 0],
         [0, 10],
       ]),

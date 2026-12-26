@@ -222,10 +222,7 @@ describe("source assistance in the addressed editor's session", () => {
     const query = t.mock.method(
       require("../../lib/runtime-source"),
       "queryRuntimeSource",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         filename: path.join(__dirname, "panel.py"),
         line: 1,
         source: "",
@@ -234,10 +231,7 @@ describe("source assistance in the addressed editor's session", () => {
     t.mock.method(
       require("node:fs/promises"),
       "stat",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ isFile: () => true }),
+      globalThis.mockResult.resolve({ isFile: () => true }),
     );
     const suggestion = await main
       .provideHyperclick()
@@ -250,14 +244,7 @@ describe("source assistance in the addressed editor's session", () => {
     const hyperclick = await lumine.packages.activatePackage("hyperclick");
     const cancelQueued = t.mock.fn(() => true);
     t.mock.method(first.transport, "executeWatch", () => {});
-    t.mock.method(
-      second.transport,
-      "executeWatch",
-      (
-        (value) => () =>
-          value
-      )({ cancelQueued }),
-    );
+    t.mock.method(second.transport, "executeWatch", globalThis.mockResult.value({ cancelQueued }));
     const controller = new AbortController();
     try {
       const completion = suggestions();
@@ -292,14 +279,7 @@ describe("source assistance in the addressed editor's session", () => {
     const word = new Range([0, 0], [0, 2]);
     const controller = new AbortController();
     const analysis = Promise.withResolvers();
-    t.mock.method(
-      expression,
-      "analyzeSyntax",
-      (
-        (value) => () =>
-          value
-      )(analysis.promise),
-    );
+    t.mock.method(expression, "analyzeSyntax", globalThis.mockResult.value(analysis.promise));
     assert.equal(
       provider.getSuggestionForWord(expression, "va", word, { signal: AbortSignal.abort() }),
       undefined,

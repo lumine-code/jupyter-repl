@@ -53,14 +53,7 @@ describe("executed editor source provenance", () => {
   });
 
   it("uses the captured execution count and decorator line to open its source", async (t) => {
-    t.mock.method(
-      lumine.workspace,
-      "open",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve(editor)),
-    );
+    t.mock.method(lumine.workspace, "open", globalThis.mockResult.value(Promise.resolve(editor)));
     const getView = lumine.views.getView.bind(lumine.views);
     const sourceView = document.createElement("div");
     t.mock.method(lumine.views, "getView", (candidate) =>
@@ -137,10 +130,7 @@ describe("executed editor source provenance", () => {
     t.mock.method(
       lumine.workspace,
       "open",
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishOpen = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishOpen = resolve))),
     );
     const pending = context.resolveSourceFrame(kernel, frame()).open();
     kernel.generation++;
@@ -158,10 +148,7 @@ describe("executed editor source provenance", () => {
     t.mock.method(
       lumine.workspace,
       "open",
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishOpen = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishOpen = resolve))),
     );
     const pending = context.resolveSourceFrame(kernel, query).open();
     originCurrent = false;
@@ -194,12 +181,7 @@ describe("executed editor source provenance", () => {
     const unknown = {
       isDestroyed: () => false,
       connectionState: "ready",
-      onDidChangeExecutionState: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(new Disposable()),
-      ),
+      onDidChangeExecutionState: t.mock.fn(globalThis.mockResult.value(new Disposable())),
     };
     assert.equal(context.resolveSourceFrame(unknown, frame()), null);
     assert.equal(unknown.onDidChangeExecutionState.mock.callCount(), 0);

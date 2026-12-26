@@ -22,12 +22,7 @@ describe("Gateway authentication current SDK boundary", () => {
       const settings = ServerConnection.makeSettings(flow.gatewayOptions);
       // Stub the outermost fetch on this private settings object, regardless
       // of whether the SDK captured Node's or Chromium's default implementation.
-      const fetched = (settings.fetch = t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )({ ok: true }),
-      ));
+      const fetched = (settings.fetch = t.mock.fn(globalThis.mockResult.resolve({ ok: true })));
       await ServerConnection.makeRequest(
         "https://controlled-gateway.invalid/api/kernelspecs",
         { method: "GET" },

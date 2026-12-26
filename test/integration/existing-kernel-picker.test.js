@@ -26,14 +26,7 @@ describe("existing kernel picker", () => {
         kernelSpec: { name: "ir", language: "R" },
       },
     ];
-    t.mock.method(
-      store,
-      "getFilesForKernel",
-      (
-        (value) => () =>
-          value
-      )([]),
-    );
+    t.mock.method(store, "getFilesForKernel", globalThis.mockResult.value([]));
     picker = new ExistingKernelPicker();
   });
 
@@ -130,10 +123,7 @@ describe("existing kernel picker", () => {
     const binding = t.mock.method(
       adapterIntegration,
       "bindAdapterKernel",
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finish = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finish = resolve))),
     );
     const context = { adapter: {} };
     await picker.toggle(context);

@@ -123,12 +123,7 @@ describe("kernel commands picker command", () => {
     await lumine.workspace.open(item);
     store.updateActivePaneItem(item);
     const work = Promise.withResolvers();
-    const run = t.mock.fn(
-      (
-        (value) => () =>
-          value
-      )(work.promise),
-    );
+    const run = t.mock.fn(globalThis.mockResult.value(work.promise));
     const originalRun = t.mock.fn(async () => {});
     const { serviceHub } = lumine.packages;
     const original = serviceHub.provide("terminal", "1.0.0", { run: originalRun });
@@ -191,10 +186,7 @@ describe("kernel commands picker command", () => {
     it(`keeps the picker callback pending until ${command} finishes`, async (t) => {
       let finish;
       const operation = t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(new Promise((resolve) => (finish = resolve))),
+        globalThis.mockResult.value(new Promise((resolve) => (finish = resolve))),
       );
       const session = { capabilities: { disconnect: true }, disconnect: operation };
       const kernel = {

@@ -36,12 +36,7 @@ describe("ws-kernel-picker modal flow", () => {
   }
 
   it("offers a gateway form even when no server is configured and waits before connecting", async (t) => {
-    Config.getJson.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )([]),
-    );
+    Config.getJson.mock.mockImplementation(globalThis.mockResult.value([]));
     const save = t.mock.method(Config, "addGateway", () => GATEWAYS);
     await picker.toggle(() => true);
     await picker.gatewayList.confirmSelection();
@@ -197,10 +192,7 @@ describe("ws-kernel-picker modal flow", () => {
 
   it("offers every remote language when a notebook adapter opened the picker", async () => {
     picker.fetchSpecs.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         Promise.resolve({
           kernelspecs: {
             python3: { name: "python3", display_name: "Python 3", language: "python" },
@@ -242,10 +234,7 @@ describe("ws-kernel-picker modal flow", () => {
         connectionStatusChanged: signal,
         iopubMessage: signal,
         requestKernelInfo: t.mock.fn(
-          (
-            (value) => () =>
-              Promise.resolve(value)
-          )({ content: { language_info: languageInfo } }),
+          globalThis.mockResult.resolve({ content: { language_info: languageInfo } }),
         ),
       },
     };
@@ -290,12 +279,7 @@ describe("ws-kernel-picker modal flow", () => {
         statusChanged: signal,
         connectionStatusChanged: signal,
         iopubMessage: signal,
-        requestKernelInfo: t.mock.fn(
-          (
-            (value) => () =>
-              value
-          )(new Promise(() => {})),
-        ),
+        requestKernelInfo: t.mock.fn(globalThis.mockResult.value(new Promise(() => {}))),
       },
     };
     const context = { grammar: { name: "Python", scopeName: "source.python" } };
@@ -363,10 +347,7 @@ describe("ws-kernel-picker modal flow", () => {
         connectionStatusChanged: signal,
         iopubMessage: signal,
         requestKernelInfo: t.mock.fn(
-          (
-            (value) => () =>
-              Promise.resolve(value)
-          )({
+          globalThis.mockResult.resolve({
             content: { language_info: { name: "python" } },
           }),
         ),
@@ -411,10 +392,7 @@ describe("ws-kernel-picker modal flow", () => {
           connectionStatusChanged: signal,
           iopubMessage: signal,
           requestKernelInfo: t.mock.fn(
-            (
-              (value) => () =>
-                Promise.resolve(value)
-            )({
+            globalThis.mockResult.resolve({
               content: { language_info: { name: "python" } },
             }),
           ),

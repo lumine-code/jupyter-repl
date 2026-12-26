@@ -91,10 +91,7 @@ describe("SignalListView", () => {
   it("waits for a command once and refreshes lifecycle choices without losing its query", async () => {
     let finish;
     handler.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finish = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finish = resolve))),
     );
     await view.selectListHost.show();
     const list = view.selectList;
@@ -122,10 +119,7 @@ describe("SignalListView", () => {
   it("leaves a newer session alone when an older command finishes", async (t) => {
     let finish;
     handler.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finish = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finish = resolve))),
     );
     await view.selectListHost.show();
     const list = view.selectList;

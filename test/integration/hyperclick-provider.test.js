@@ -50,27 +50,10 @@ describe("kernel source navigation through hyperclick", () => {
     query = t.mock.method(
       require("../../lib/runtime-source"),
       "queryRuntimeSource",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(source()),
+      globalThis.mockResult.resolve(source()),
     );
-    t.mock.method(
-      fs,
-      "stat",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ isFile: () => true }),
-    );
-    t.mock.method(
-      lumine.workspace,
-      "open",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(target),
-    );
+    t.mock.method(fs, "stat", globalThis.mockResult.resolve({ isFile: () => true }));
+    t.mock.method(lumine.workspace, "open", globalThis.mockResult.resolve(target));
     provider = require("../../lib/services/provided/hyperclick").createHyperclickProvider(context);
   });
   afterEach(() => {
@@ -90,12 +73,7 @@ describe("kernel source navigation through hyperclick", () => {
     assert.equal(query.mock.calls[0].arguments[0], session);
     assert.deepEqual(suggestion.range, range());
     const latest = { ...source(), filename: path.join(__dirname, "rebound-target.py") };
-    query.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(latest),
-    );
+    query.mock.mockImplementation(() => Promise.resolve(latest));
     await suggestion.callback();
     assert.equal(query.mock.callCount(), 2);
     const [opened, options] = lumine.workspace.open.mock.calls.at(-1).arguments;
@@ -128,12 +106,7 @@ describe("kernel source navigation through hyperclick", () => {
       mainTarget.setCursorBufferPosition([0, 0]);
       localTarget.setCursorBufferPosition([0, 0]);
       anchor.activate();
-      query.mock.mockImplementation(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )(sourceFile),
-      );
+      query.mock.mockImplementation(globalThis.mockResult.resolve(sourceFile));
       const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
       workspace.open.mock.resetCalls();
       await suggestion.callback();
@@ -176,12 +149,7 @@ describe("kernel source navigation through hyperclick", () => {
       destination.setPendingItem(existing);
       origin.activate();
       const focus = t.mock.method(lumine.views.getView(existing), "focus");
-      query.mock.mockImplementation(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )(sourceFile),
-      );
+      query.mock.mockImplementation(globalThis.mockResult.resolve(sourceFile));
       const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
       const started = Promise.withResolvers();
       const result = Promise.withResolvers();
@@ -275,14 +243,7 @@ describe("kernel source navigation through hyperclick", () => {
   ]) {
     it(`stops waiting for syntax after ${reason} even if the worker has not answered`, async (t) => {
       const analysis = Promise.withResolvers();
-      t.mock.method(
-        editor,
-        "analyzeSyntax",
-        (
-          (value) => () =>
-            value
-        )(analysis.promise),
-      );
+      t.mock.method(editor, "analyzeSyntax", globalThis.mockResult.value(analysis.promise));
       const pending = provider.getSuggestionForWord(editor, "alias", range());
       const { signal } = editor.analyzeSyntax.mock.calls.at(0).arguments[3];
       assert.equal(signal.aborted, false);
@@ -299,12 +260,7 @@ describe("kernel source navigation through hyperclick", () => {
     await language.resourceLoadPromise;
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.python.ipy"));
     const projection = Promise.withResolvers();
-    const project = t.mock.fn(
-      (
-        (value) => () =>
-          value
-      )(projection.promise),
-    );
+    const project = t.mock.fn(globalThis.mockResult.value(projection.promise));
     const selection = { service: { project } };
     provider.dispose();
     provider = require("../../lib/services/provided/hyperclick").createHyperclickProvider({
@@ -390,12 +346,7 @@ describe("kernel source navigation through hyperclick", () => {
     selection = { service };
     finish(source());
     assert.equal(await pending, undefined);
-    query.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(source()),
-    );
+    query.mock.mockImplementation(globalThis.mockResult.resolve(source()));
     assert.ok(await provider.getSuggestionForWord(editor, "alias", range()));
   });
 
@@ -407,10 +358,11 @@ describe("kernel source navigation through hyperclick", () => {
 
   it("follows a bounded source preview without treating its cut-off line as a mismatch", async () => {
     query.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ ...source(), source: "def target():\n    ret", sourceTruncated: true }),
+      globalThis.mockResult.resolve({
+        ...source(),
+        source: "def target():\n    ret",
+        sourceTruncated: true,
+      }),
     );
     const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
     await suggestion.callback();
@@ -482,42 +434,28 @@ describe("kernel source navigation through hyperclick", () => {
     const open = t.mock.fn(async () => true);
     const adapter = {
       getElement: () => item.element,
-      resolveSourceFrame: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )({ open }),
-      ),
+      resolveSourceFrame: t.mock.fn(globalThis.mockResult.value({ open })),
     };
     const item = {
       element: document.createElement("div"),
       isDestroyed: () => false,
     };
     item.element.appendChild(target.element);
-    t.mock.method(
-      lumine.workspace,
-      "getPaneItems",
-      (
-        (value) => () =>
-          value
-      )([item]),
-    );
+    t.mock.method(lumine.workspace, "getPaneItems", globalThis.mockResult.value([item]));
     context.getAdapterServices = () => [{ getAdapterForItem: () => adapter }];
     provider.dispose();
     provider = require("../../lib/services/provided/hyperclick").createHyperclickProvider(context);
     t.mock.method(
       require("../../lib/adapter-integration"),
       "getKernelForAdapter",
-      (
-        (value) => () =>
-          value
-      )(kernel),
+      globalThis.mockResult.value(kernel),
     );
     query.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ filename: "<ipython-input-7-hash>", line: 2, executionCount: 7 }),
+      globalThis.mockResult.resolve({
+        filename: "<ipython-input-7-hash>",
+        line: 2,
+        executionCount: 7,
+      }),
     );
     const suggestion = await provider.getSuggestionForWord(target, "alias", range());
     await suggestion.callback();
@@ -531,10 +469,7 @@ describe("kernel source navigation through hyperclick", () => {
 
   it("never opens an unproven temporary IPython source file", async () => {
     query.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ ...source(), executionCount: 7 }),
+      globalThis.mockResult.resolve({ ...source(), executionCount: 7 }),
     );
     assert.equal(await provider.getSuggestionForWord(editor, "alias", range()), undefined);
     assert.equal(

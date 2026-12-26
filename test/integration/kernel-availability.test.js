@@ -111,12 +111,7 @@ describe("kernel availability service notifications", () => {
       executionState: "idle",
       transport: {},
       onDidChangeStatus: (callback) => events.on("status", callback),
-      getPluginWrapper: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )({}),
-      ),
+      getPluginWrapper: t.mock.fn(globalThis.mockResult.value({})),
     };
     Object.setPrototypeOf(kernel, require("../../lib/kernel").prototype);
     t.mock.getter(store, "kernel", () => null);

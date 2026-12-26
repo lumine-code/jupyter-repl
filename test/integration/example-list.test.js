@@ -46,14 +46,7 @@ describe("jupyter-repl example picker", () => {
       isFile: () => true,
     }));
     files.splice(1, 0, { name: "subdirectory", isFile: () => false });
-    const read = t.mock.method(
-      fs.promises,
-      "readdir",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(files),
-    );
+    const read = t.mock.method(fs.promises, "readdir", () => Promise.resolve(files));
     const picker = new ExampleList();
 
     await picker.show();
@@ -426,10 +419,7 @@ describe("jupyter-repl example picker", () => {
       t.mock.method(
         lumine.workspace,
         "getAvailablePathOpeners",
-        (
-          (value) => () =>
-            value
-        )([{ id: opener }]),
+        globalThis.mockResult.value([{ id: opener }]),
       );
 
       await picker.openExample(item, mode);

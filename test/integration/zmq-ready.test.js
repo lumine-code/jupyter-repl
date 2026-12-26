@@ -1,5 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 let ZMQKernel;
@@ -18,30 +19,14 @@ function currentPackageRequire(request) {
 // the handshake whatever the monitor thinks.
 
 function fakeSocket() {
-  return {
+  return Object.assign(new EventEmitter(), {
     isConnected: false,
     writable: true,
-    listeners: {},
     sent: [],
-    on(event, listener) {
-      (this.listeners[event] ??= []).push(listener);
-    },
-    removeListener(event, listener) {
-      const listeners = this.listeners[event];
-      if (!listeners) return;
-      const index = listeners.indexOf(listener);
-      if (index !== -1) listeners.splice(index, 1);
-    },
-    listenerCount(event) {
-      return (this.listeners[event] || []).length;
-    },
-    emit(event, payload = {}) {
-      for (const listener of [...(this.listeners[event] || [])]) listener(payload);
-    },
     async send(message) {
       this.sent.push(message);
     },
-  };
+  });
 }
 
 /**
@@ -82,6 +67,7 @@ function bareKernel() {
 describe("kernel launch readiness", () => {
   beforeEach(() => {
     ZMQKernel = currentPackageRequire("./lib/zmq-kernel");
+    kernel = bareKernel();
   });
   let kernel;
 
@@ -91,8 +77,13 @@ describe("kernel launch readiness", () => {
     kernel = null;
   });
 
+  function monitorReadiness(t) {
+    const completed = t.mock.fn();
+    kernel.monitor(completed);
+    return completed.mock;
+  }
+
   it("sends a kernel_info probe as soon as it starts waiting", () => {
-    kernel = bareKernel();
     kernel.monitor(() => {});
 
     assert.equal(kernel.shellSocket.sent.length, 1);
@@ -100,36 +91,30 @@ describe("kernel launch readiness", () => {
     assert.equal(probe.startsWith("ready_probe_"), true);
   });
 
-  it("completes when this round's kernel_info probe produces shell and iopub traffic", () => {
-    kernel = bareKernel();
-    let started = 0;
-    kernel.monitor(() => started++);
+  it("completes when this round's kernel_info probe produces shell and iopub traffic", (t) => {
+    const started = monitorReadiness(t);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
-    assert.equal(started, 0);
+    assert.equal(started.callCount(), 0);
 
     kernel.ioSocket.emit("message", probeIdle(kernel));
-    assert.equal(started, 1);
+    assert.equal(started.callCount(), 1);
     assert.deepEqual(kernel.states, []);
     assert.equal(kernel.lifecycle, "loading");
     assert.equal(kernel._readyProbe, null);
   });
 
-  it("does not complete on monitor connect events before kernel_info_reply", () => {
-    kernel = bareKernel();
-    let started = 0;
-    kernel.monitor(() => started++);
+  it("does not complete on monitor connect events before kernel_info_reply", (t) => {
+    const started = monitorReadiness(t);
 
     kernel.shellSocket.emit("connect");
     kernel.ioSocket.emit("connect");
 
-    assert.equal(started, 0);
+    assert.equal(started.callCount(), 0);
   });
 
-  it("completes once, however many signals arrive", () => {
-    kernel = bareKernel();
-    let started = 0;
-    kernel.monitor(() => started++);
+  it("completes once, however many signals arrive", (t) => {
+    const started = monitorReadiness(t);
 
     kernel.shellSocket.emit("connect");
     kernel.shellSocket.emit("message", probeReply(kernel));
@@ -137,33 +122,29 @@ describe("kernel launch readiness", () => {
     kernel.ioSocket.emit("connect");
     kernel.shellSocket.emit("message");
 
-    assert.equal(started, 1);
+    assert.equal(started.callCount(), 1);
   });
 
-  it("completes a restart when this round's probe is answered", () => {
-    kernel = bareKernel();
+  it("completes a restart when this round's probe is answered", (t) => {
     kernel.shellSocket.isConnected = true;
     kernel.ioSocket.isConnected = true;
-    let restarted = 0;
-    kernel.monitor(() => restarted++);
+    const restarted = monitorReadiness(t);
 
     // Already-connected sockets must not satisfy a restart: the old kernel is
     // gone, and only the new one can produce traffic.
-    assert.equal(restarted, 0);
+    assert.equal(restarted.callCount(), 0);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
-    assert.equal(restarted, 1);
+    assert.equal(restarted.callCount(), 1);
   });
 
-  it("is not satisfied by the dead process's stragglers during a restart", () => {
+  it("is not satisfied by the dead process's stragglers during a restart", (t) => {
     // The sockets stay connected across a restart and keep draining what the
     // killed process left behind — replies to our own old requests, buffered
     // statuses — all carrying our session. Counted as readiness, they put the
     // kernel at "ready" with nothing behind the ports.
-    kernel = bareKernel();
-    let restarted = 0;
-    kernel.monitor(() => restarted++);
+    const restarted = monitorReadiness(t);
 
     kernel.shellSocket.emit("message", {
       parent_header: { msg_id: "execute_old", msg_type: "execute_request" },
@@ -177,44 +158,43 @@ describe("kernel launch readiness", () => {
       parent_header: { msg_id: "ready_probe_0_stale", msg_type: "kernel_info_request" },
     });
 
-    assert.equal(restarted, 0);
+    assert.equal(restarted.callCount(), 0);
   });
 
-  it("does not let a reconnect event stand in for the new process answering", () => {
+  it("does not let a reconnect event stand in for the new process answering", (t) => {
     // The sockets reconnect the moment the new process binds its ports, which
     // says nothing about the kernel behind them serving yet.
-    kernel = bareKernel();
-    let restarted = 0;
-    kernel.monitor(() => restarted++);
+    kernel.lifecycle = "restarting";
+    const restarted = monitorReadiness(t);
 
+    kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.shellSocket.emit("connect");
     kernel.ioSocket.emit("connect");
 
-    assert.equal(restarted, 0);
+    assert.equal(restarted.callCount(), 0);
+    kernel.ioSocket.emit("message", probeIdle(kernel));
+    assert.equal(restarted.callCount(), 1);
   });
 
-  it("requires the current probe even on first launch", () => {
-    kernel = bareKernel();
-    let started = 0;
-    kernel.monitor(() => started++);
+  it("requires the current probe even on first launch", (t) => {
+    const started = monitorReadiness(t);
 
     kernel.shellSocket.emit("connect");
     kernel.ioSocket.emit("message", {
       parent_header: { msg_id: "unrelated", msg_type: "status" },
     });
 
-    assert.equal(started, 0);
+    assert.equal(started.callCount(), 0);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
 
-    assert.equal(started, 1);
+    assert.equal(started.callCount(), 1);
   });
 
   // One of the readiness listeners rides `message`, so leaving them attached
   // means calling them for every iopub message the kernel ever sends.
   it("drops its readiness listeners once the kernel is ready", () => {
-    kernel = bareKernel();
     kernel.monitor(() => {});
     assert.equal(kernel.ioSocket.listenerCount("message"), 1);
 
@@ -230,7 +210,6 @@ describe("kernel launch readiness", () => {
     // A slow start would otherwise flash the bar every 500 ms, and on a
     // restart each pair fires did-become-idle — every watch refetching
     // against a kernel that has not run its startup code yet.
-    kernel = bareKernel();
     kernel.monitor(() => {});
 
     const requestId = Object.keys(kernel.executionCallbacks)[0];
@@ -240,7 +219,6 @@ describe("kernel launch readiness", () => {
   it("keeps at most one probe outstanding", (t) => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
-    kernel = bareKernel();
     kernel.monitor(() => {});
     t.mock.timers.tick(1600);
 
@@ -250,7 +228,6 @@ describe("kernel launch readiness", () => {
   it("requires shell reply and IOPub idle from the same request and session", (t) => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
-    kernel = bareKernel();
     const connected = t.mock.fn();
     kernel.monitor(connected);
     const firstId = [...kernel._readyProbeIds][0];
@@ -270,7 +247,6 @@ describe("kernel launch readiness", () => {
   it("waits for stdin writability after the other channels answer", (t) => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
-    kernel = bareKernel();
     kernel.stdinSocket.writable = false;
     const connected = t.mock.fn();
     kernel.monitor(connected);
@@ -288,7 +264,6 @@ describe("kernel launch readiness", () => {
   });
 
   it("rejects an error reply to the active kernel_info request", (t) => {
-    kernel = bareKernel();
     const connected = t.mock.fn();
     const fail = t.mock.fn();
     kernel._connectionOwner().initialization = fail;
@@ -305,7 +280,6 @@ describe("kernel launch readiness", () => {
   it("rejects initialization and releases listeners when channels never answer", (t) => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
-    kernel = bareKernel();
     const connected = t.mock.fn();
     const fail = t.mock.fn();
     kernel._connectionOwner().initialization = fail;
@@ -324,7 +298,6 @@ describe("kernel launch readiness", () => {
   it("does not stack readiness listeners across abandoned rounds", () => {
     // A failed restart never reaches finish(); re-entering monitor must drop
     // the previous round's listeners rather than pile a fresh pair on top.
-    kernel = bareKernel();
     kernel.monitor(() => {}, true);
     assert.equal(kernel.ioSocket.listenerCount("message"), 1);
 
@@ -337,7 +310,6 @@ describe("kernel launch readiness", () => {
   it("leaves no probe behind once the kernel is ready", () => {
     // Nothing else would reclaim them: the watchdog settles what a caller is
     // waiting for, and no one waits on a probe.
-    kernel = bareKernel();
     kernel.monitor(() => {});
     assert.equal(Object.keys(kernel.executionCallbacks).length, 1);
 
@@ -348,7 +320,6 @@ describe("kernel launch readiness", () => {
   });
 
   it("arms the acknowledgment watchdog only when readiness is published", () => {
-    kernel = bareKernel();
     kernel.monitor(() => {});
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
@@ -364,7 +335,6 @@ describe("kernel launch readiness", () => {
   });
 
   it("does not accumulate listeners across restarts", () => {
-    kernel = bareKernel();
     kernel.monitor(() => {});
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
@@ -378,16 +348,14 @@ describe("kernel launch readiness", () => {
     }
   });
 
-  it("goes quiet after destruction", () => {
-    kernel = bareKernel();
-    let started = 0;
-    kernel.monitor(() => started++);
+  it("goes quiet after destruction", (t) => {
+    const started = monitorReadiness(t);
 
     kernel._destroyed = true;
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
 
-    assert.equal(started, 0);
+    assert.equal(started.callCount(), 0);
   });
 });
 
@@ -401,19 +369,17 @@ describe("kernel process exit", () => {
   });
   let kernel;
 
-  function exitingKernel(lifecycle) {
-    const listeners = {};
-    const childProcess = {
-      stdout: { on() {} },
-      stderr: { on() {} },
-      on(event, listener) {
-        listeners[event] = listener;
-      },
-      exit: (code) => listeners.exit?.(code, null),
-      error: (error) => listeners.error?.(error),
-    };
+  function processFixture() {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    return child;
+  }
 
+  function exitingKernel(lifecycle) {
+    const childProcess = processFixture();
     const instance = Object.create(ZMQKernel.prototype);
+    kernel = instance;
     instance._destroyed = false;
     instance.lifecycle = lifecycle;
     // A kernel that is "ready" or "restarting" has been ready before; only
@@ -458,9 +424,8 @@ describe("kernel process exit", () => {
 
   it("stops both timers when the kernel dies", () => {
     const { instance, childProcess } = exitingKernel("ready");
-    kernel = instance;
 
-    childProcess.exit(1);
+    childProcess.emit("exit", 1, null);
 
     assert.equal(instance._readyProbe, null);
     assert.equal(instance._ackWatchdog, null);
@@ -473,9 +438,8 @@ describe("kernel process exit", () => {
     // every retry: the kernel wedged in "restarting" for the window's life.
     t.mock.method(lumine.notifications, "addError", () => {});
     const { instance, childProcess } = exitingKernel("restarting");
-    kernel = instance;
 
-    childProcess.exit(1);
+    childProcess.emit("exit", 1, null);
 
     assert.equal(instance._readyProbe, null);
     assert.equal(instance._ackWatchdog, null);
@@ -494,9 +458,8 @@ describe("kernel process exit", () => {
   it("settles a child-process error even when no exit event follows", (t) => {
     t.mock.method(lumine.notifications, "addError", () => {});
     const { instance, childProcess } = exitingKernel("restarting");
-    kernel = instance;
 
-    childProcess.error(new Error("spawn failed"));
+    childProcess.emit("error", new Error("spawn failed"));
 
     assert.equal(instance.kernelProcess, null);
     assert.equal(instance.lifecycle, "dead");
@@ -512,27 +475,18 @@ describe("kernel process exit", () => {
     // included — was settled as a quiet shutdown.
     t.mock.method(lumine.notifications, "addError", () => {});
     const { instance, childProcess } = exitingKernel("ready");
-    kernel = instance;
     instance._expectingExit = true;
 
-    childProcess.exit(0);
+    childProcess.emit("exit", 0, null);
     assert.equal(instance._expectingExit, false);
 
     // The next process's death is judged on its own.
-    const listeners = {};
-    const replacement = {
-      stdout: { on() {} },
-      stderr: { on() {} },
-      on(event, listener) {
-        listeners[event] = listener;
-      },
-      exit: (code) => listeners.exit?.(code, null),
-    };
+    const replacement = processFixture();
     instance.kernelProcess = replacement;
     instance._destroyed = false;
     instance.lifecycle = "ready";
     instance.monitorNotifications(replacement);
-    replacement.exit(1);
+    replacement.emit("exit", 1, null);
 
     assert.deepEqual(instance.lost, ["Kernel shut down", "Kernel process exited"]);
     assert.ok(lumine.notifications.addError.mock.callCount() > 0);
@@ -543,10 +497,9 @@ describe("kernel process exit", () => {
     // crash, and announcing it as one taught people to ignore the real ones.
     t.mock.method(lumine.notifications, "addError", () => {});
     const { instance, childProcess } = exitingKernel("ready");
-    kernel = instance;
     instance._expectingExit = true;
 
-    childProcess.exit(1);
+    childProcess.emit("exit", 1, null);
 
     assert.equal(instance.lifecycle, "dead");
     assert.deepEqual(instance.lost, ["Kernel shut down"]);
@@ -563,10 +516,9 @@ describe("kernel process exit", () => {
     const store = currentPackageRequire("./lib/store");
     store.startingKernels.set("Python 3", true);
     const { instance, childProcess } = exitingKernel("ready");
-    kernel = instance;
 
     try {
-      childProcess.exit(1);
+      childProcess.emit("exit", 1, null);
 
       assert.deepEqual(instance.lost, ["Kernel process exited"]);
       assert.equal(store.startingKernels.has("Python 3"), true);
@@ -579,10 +531,9 @@ describe("kernel process exit", () => {
     const store = currentPackageRequire("./lib/store");
     store.startingKernels.set("Python 3", true);
     const { instance, childProcess } = exitingKernel("loading");
-    kernel = instance;
 
     try {
-      childProcess.exit(1);
+      childProcess.emit("exit", 1, null);
 
       assert.equal(store.startingKernels.has("Python 3"), false);
       assert.deepEqual(instance.lost, []);
@@ -598,25 +549,49 @@ describe("kernel process exit", () => {
     // timers of a kernel that is up and serving cells — and the watchdog has
     // no other arming point, so it stays off for good.
     const { instance, childProcess } = exitingKernel("restarting");
-    kernel = instance;
     const replacement = { exit: () => {} };
     instance.kernelProcess = replacement;
     instance.lifecycle = "ready";
 
-    childProcess.exit(0);
+    childProcess.emit("exit", 0, null);
 
     assert.notEqual(instance._readyProbe, null);
     assert.notEqual(instance._ackWatchdog, null);
   });
 
-  it("still acts on the exit of the process it is currently running", () => {
-    // The negative control: identity is the test, not staleness in general.
-    const { instance, childProcess } = exitingKernel("ready");
-    kernel = instance;
+  it("settles only the replacement process after a queued exit from its predecessor", (t) => {
+    const notify = t.mock.method(lumine.notifications, "addError", () => {});
+    const { instance, childProcess } = exitingKernel("restarting");
+    // Detaching listeners cannot retract an exit callback already queued by Node.
+    const [queuedExit] = childProcess.listeners("exit");
+    instance._connectionOwner().detachProcess(childProcess);
+    assert.equal(childProcess.listenerCount("exit"), 0);
+    const replacement = processFixture();
+    instance.kernelProcess = replacement;
+    instance.monitorNotifications(replacement);
+    instance.lifecycle = "ready";
+    const probe = instance._readyProbe;
+    const watchdog = instance._ackWatchdog;
 
-    childProcess.exit(1);
+    queuedExit(1, null);
+    assert.equal(instance.lifecycle, "ready");
+    assert.equal(instance._readyProbe, probe);
+    assert.equal(instance._ackWatchdog, watchdog);
+    assert.deepEqual(instance.states, []);
+    assert.deepEqual(instance.lost, []);
+    assert.deepEqual(instance.cleared, []);
+    assert.equal(notify.mock.callCount(), 0);
 
+    replacement.emit("exit", null, "SIGTERM");
     assert.equal(instance._readyProbe, null);
     assert.equal(instance._ackWatchdog, null);
+    assert.equal(instance.lifecycle, "dead");
+    assert.deepEqual(instance.states, ["dead"]);
+    assert.deepEqual(instance.lost, ["Kernel process exited"]);
+    assert.deepEqual(instance.cleared, ["Kernel process exited"]);
+    assert.equal(notify.mock.callCount(), 1);
+    const [title, options] = notify.mock.calls[0].arguments;
+    assert.equal(title, "Kernel process died");
+    assert.match(options.detail, /signal SIGTERM/);
   });
 });

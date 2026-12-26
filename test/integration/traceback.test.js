@@ -101,10 +101,7 @@ describe("traceback navigation", () => {
     const open = t.mock.method(
       lumine.workspace,
       "open",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve({})),
+      globalThis.mockResult.value(Promise.resolve({})),
     );
     view = new Traceback({
       output: { traceback: [`  File "${__filename}", line 4, in example`, "RuntimeError: bad"] },

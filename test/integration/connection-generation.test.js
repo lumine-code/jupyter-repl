@@ -126,14 +126,7 @@ describe("local connection generation resource ownership", () => {
     });
     t.mock.method(fs, "unlinkSync", (file) => removedFiles.push(file));
     for (const method of ["addError", "addWarning", "addInfo"]) {
-      t.mock.method(
-        lumine.notifications,
-        method,
-        (
-          (value) => () =>
-            value
-        )({ dismiss() {} }),
-      );
+      t.mock.method(lumine.notifications, method, globalThis.mockResult.value({ dismiss() {} }));
     }
     const getConfig = lumine.config.get.bind(lumine.config);
     t.mock.method(lumine.config, "get", (key) =>
@@ -402,16 +395,10 @@ describe("local connection generation resource ownership", () => {
     assert.ok(!removedFiles.includes("surviving-old.json"));
 
     kernel._killProcessTree.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ exited: true, verified: true, error: null }),
+      globalThis.mockResult.resolve({ exited: true, verified: true, error: null }),
     );
     kernel._launchFreshGeneration.mock.mockImplementation(
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(generation(child(200), "retry.json")),
+      globalThis.mockResult.resolve(generation(child(200), "retry.json")),
     );
     assert.equal(await kernel.restart(), true);
     assert.equal(kernel._killProcessTree.mock.callCount(), 2);

@@ -73,10 +73,7 @@ describe("run commands capture notebook adapter controls", () => {
     single = t.mock.method(
       require("../../lib/result"),
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: null,
@@ -179,12 +176,7 @@ describe("run commands capture notebook adapter controls", () => {
       t.mock.method(container, "getActivePaneItem", () => paneItem);
       kernel.destroy = () => {};
       store.runningKernels.push(kernel);
-      kernel[method] = t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(promise),
-      );
+      kernel[method] = t.mock.fn(globalThis.mockResult.value(promise));
       let finished = false;
       const operation = dispatch(`jupyter-repl:${command}`).then((results) => {
         finished = true;
@@ -285,10 +277,7 @@ describe("run commands capture notebook adapter controls", () => {
     t.mock.method(
       lumine.workspace,
       "getPaneItems",
-      (
-        (value) => () =>
-          value
-      )([inactive.getPaneItem(), activeAdapter.getPaneItem()]),
+      globalThis.mockResult.value([inactive.getPaneItem(), activeAdapter.getPaneItem()]),
     );
     store.updateActivePaneItem(activeAdapter.getPaneItem());
     try {

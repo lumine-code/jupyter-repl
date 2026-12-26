@@ -75,10 +75,7 @@ describe("kernel startup invocation ownership", () => {
     t.mock.method(
       manager,
       "getAllKernelSpecsForGrammar",
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           discover = resolve;
         }),
@@ -98,14 +95,7 @@ describe("kernel startup invocation ownership", () => {
     const KernelTransport = require("../../lib/kernel-transport");
     const transport = new KernelTransport(spec, grammar);
     const launch = Promise.withResolvers();
-    t.mock.method(
-      manager,
-      "getAllKernelSpecsForGrammar",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )([spec]),
-    );
+    t.mock.method(manager, "getAllKernelSpecsForGrammar", globalThis.mockResult.resolve([spec]));
     t.mock.method(manager, "startKernel", () => {
       launch.resolve();
       return transport;
@@ -166,14 +156,7 @@ describe("kernel startup invocation ownership", () => {
     t.mock.method(editor, "getGrammar", () => hostGrammar);
     const filePath = path.resolve("embedded.md");
     t.mock.method(editor, "getPath", () => filePath);
-    t.mock.method(
-      lumine.workspace,
-      "getPaneItems",
-      (
-        (value) => () =>
-          value
-      )([]),
-    );
+    t.mock.method(lumine.workspace, "getPaneItems", globalThis.mockResult.value([]));
     const embedded = t.mock.fn(() => grammar);
     const sourceStore = {
       editor: null,

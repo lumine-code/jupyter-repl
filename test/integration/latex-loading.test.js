@@ -24,10 +24,7 @@ describe("the LaTeX waiting indicator", () => {
     t.mock.method(
       client,
       "renderLatexRuns",
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((complete) => {
           resolve = complete;
         }),

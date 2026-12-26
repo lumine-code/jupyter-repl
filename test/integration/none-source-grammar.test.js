@@ -119,10 +119,7 @@ describe("Jupyter source execution with None", () => {
     let release;
     const manager = {
       startKernelFor: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(
+        globalThis.mockResult.value(
           new Promise((resolve) => {
             release = resolve;
           }),

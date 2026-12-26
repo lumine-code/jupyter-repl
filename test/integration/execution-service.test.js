@@ -59,10 +59,7 @@ describe("the explicit jupyter.execution service", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           complete = resolve;
         }),
@@ -88,10 +85,7 @@ describe("the explicit jupyter.execution service", () => {
     const batch = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "error",
         success: false,
       }),
@@ -118,10 +112,7 @@ describe("the explicit jupyter.execution service", () => {
     t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ status: "ok", success: true }),
+      globalThis.mockResult.resolve({ status: "ok", success: true }),
     );
     const receipt = await execution.execute({
       editor,
@@ -164,14 +155,7 @@ describe("the explicit jupyter.execution service", () => {
       durationMs: 25,
       error: { ename: "ExecutionOutcomeUnknown", evalue: "Execution may have run.", traceback: [] },
     };
-    t.mock.method(
-      result,
-      "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )(terminal),
-    );
+    t.mock.method(result, "createResultAsync", () => Promise.resolve(terminal));
     const receipt = await execution.execute({ editor, blocks: [block()] });
     assert.equal(receipt.accepted, true);
     assert.deepEqual(await receipt.done, terminal);
@@ -196,10 +180,7 @@ describe("the explicit jupyter.execution service", () => {
     const render = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -233,10 +214,7 @@ describe("the explicit jupyter.execution service", () => {
     store.kernelMapping.delete(filePath);
     let select;
     manager.startKernelFor.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           select = resolve;
         }),
@@ -245,10 +223,7 @@ describe("the explicit jupyter.execution service", () => {
     const render = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -256,10 +231,7 @@ describe("the explicit jupyter.execution service", () => {
     const batch = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ status: "ok", success: true }),
+      globalThis.mockResult.resolve({ status: "ok", success: true }),
     );
     const receipt = await execution.execute({
       editor,
@@ -296,10 +268,7 @@ describe("the explicit jupyter.execution service", () => {
     store.kernelMapping.delete(filePath);
     let select;
     manager.startKernelFor.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           select = resolve;
         }),
@@ -318,10 +287,7 @@ describe("the explicit jupyter.execution service", () => {
     store.kernelMapping.delete(filePath);
     let select;
     manager.startKernelFor.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           select = resolve;
         }),
@@ -344,10 +310,7 @@ describe("the explicit jupyter.execution service", () => {
   it("retires pending receipts and refuses work after provider teardown", async () => {
     store.kernelMapping.delete(filePath);
     manager.startKernelFor.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
+      globalThis.mockResult.value(new Promise(() => {})),
     );
     const receipt = await execution.execute({ editor, blocks: [block()] });
     execution.dispose();

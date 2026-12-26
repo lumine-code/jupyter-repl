@@ -36,14 +36,7 @@ describe("gateway native runtime ownership", () => {
   it("does not configure or contact a gateway abandoned during import", async (t) => {
     const pending = deferred();
     const gateway = await runtime.load();
-    t.mock.method(
-      runtime,
-      "load",
-      (
-        (value) => () =>
-          value
-      )(pending.promise),
-    );
+    t.mock.method(runtime, "load", globalThis.mockResult.value(pending.promise));
     const flow = begin();
     const request = picker.finishAuth(flow);
     picker.destroy();
@@ -55,14 +48,7 @@ describe("gateway native runtime ownership", () => {
   it("lets the current flow win when an old import finishes late", async (t) => {
     const gateway = await runtime.load();
     const pending = deferred();
-    t.mock.method(
-      runtime,
-      "load",
-      (
-        (value) => () =>
-          value
-      )(pending.promise),
-    );
+    t.mock.method(runtime, "load", globalThis.mockResult.value(pending.promise));
     const original = begin();
     const earlier = picker.finishAuth(original);
     const current = begin();
@@ -78,10 +64,10 @@ describe("gateway native runtime ownership", () => {
     t.mock.method(
       runtime,
       "load",
-      (
-        (values) => () =>
-          values.shift()
-      )([Promise.reject(new Error("Cannot import gateway runtime")), Promise.resolve(gateway)]),
+      globalThis.mockResult.sequence([
+        Promise.reject(new Error("Cannot import gateway runtime")),
+        Promise.resolve(gateway),
+      ]),
     );
     const notification = t.mock.method(lumine.notifications, "addError", () => {});
     const flow = begin();

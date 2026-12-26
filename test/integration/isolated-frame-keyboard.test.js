@@ -304,14 +304,26 @@ describe("remote HTML output frame host lifetime", () => {
     component = new HTML({ data: '<iframe src="https://example.invalid/first"></iframe>' });
     const root = component.element;
     const first = root.querySelector("iframe");
+    assert.equal(first.src, "https://example.invalid/first");
     first.srcdoc = "<!doctype html><title>First output</title>";
     globalThis.attachToDOM(root);
     const keyboardHost = component.keyboardHost;
     t.mock.method(keyboardHost, "dispose");
 
+    // The sanitizer only accepts HTTP(S) frames. Add the offline document
+    // to the sanitized markup before the connected host replaces its frame.
+    const setHTML = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML").set;
+    t.mock.setter(first.parentElement, "innerHTML", function (markup) {
+      const template = document.createElement("template");
+      template.innerHTML = markup;
+      const frame = template.content.querySelector("iframe");
+      assert.equal(frame.src, "https://example.invalid/second");
+      frame.srcdoc = "<!doctype html><title>Second output</title>";
+      setHTML.call(this, template.innerHTML);
+    });
     await component.update({ data: '<iframe src="https://example.invalid/second"></iframe>' });
     const replacement = root.querySelector("iframe");
-    replacement.srcdoc = "<!doctype html><title>Second output</title>";
+    assert.equal(replacement.srcdoc, "<!doctype html><title>Second output</title>");
     assert.equal(component.element, root);
     assert.notEqual(replacement, first);
     assert.equal(first.isConnected, false);

@@ -462,20 +462,8 @@ describe("vega lifecycle", () => {
   afterEach(() => vegaRuntime.reset());
 
   it("routes Vega and Vega-Lite 5 and 6 through the current embedder", async (t) => {
-    const embedder = t.mock.fn(
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve({ finalize() {} })),
-    );
-    t.mock.method(
-      vegaRuntime,
-      "load",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve(embedder)),
-    );
+    const embedder = t.mock.fn(globalThis.mockResult.value(Promise.resolve({ finalize() {} })));
+    t.mock.method(vegaRuntime, "load", globalThis.mockResult.value(Promise.resolve(embedder)));
     const formats = {
       "application/vnd.vega.v5.json": "vega",
       "application/vnd.vega.v5+json": "vega",
@@ -569,14 +557,7 @@ describe("vega lifecycle", () => {
       callCount++;
       return callCount === 1 ? firstPromise : Promise.resolve(secondResult);
     });
-    t.mock.method(
-      vegaRuntime,
-      "load",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve(embedder)),
-    );
+    t.mock.method(vegaRuntime, "load", globalThis.mockResult.value(Promise.resolve(embedder)));
 
     const component = new VegaEmbed({
       mediaType: "application/vnd.vegalite.v6+json",
@@ -603,10 +584,7 @@ describe("vega lifecycle", () => {
     t.mock.method(
       vegaRuntime,
       "load",
-      (
-        (value) => () =>
-          value
-      )(Promise.reject(new Error("cannot load Vega"))),
+      globalThis.mockResult.value(Promise.reject(new Error("cannot load Vega"))),
     );
     const component = new VegaEmbed({
       mediaType: "application/vnd.vegalite.v6+json",

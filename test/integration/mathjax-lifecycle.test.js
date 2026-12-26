@@ -21,12 +21,7 @@ describe("MathJax kernel warm-up", () => {
       onDidAddKernel: (callback) => events.on("kernel", callback),
     };
     current = true;
-    warmMathJax = t.mock.fn(
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
-    );
+    warmMathJax = t.mock.fn(globalThis.mockResult.value(Promise.resolve()));
     disposeMathJax = t.mock.fn();
     t.mock.method(lumine.window, "onWillDestroy", (callback) => {
       destroyWindow = callback;
@@ -137,14 +132,7 @@ describe("MathJax package lifetime", () => {
 
   it("warms the current client on kernel registration and disposes it on deactivation", async (t) => {
     const client = requirePackage("./lib/mathjax-client");
-    t.mock.method(
-      client,
-      "warmMathJax",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
-    );
+    t.mock.method(client, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
     t.mock.method(client, "disposeMathJax", () => {});
     store.emitter.emit("did-add-kernel", {});
     await Promise.resolve();
@@ -164,26 +152,12 @@ describe("MathJax package lifetime", () => {
   it("does not retain the old warm-up observer across package generations", async (t) => {
     const oldStore = store;
     const oldClient = requirePackage("./lib/mathjax-client");
-    t.mock.method(
-      oldClient,
-      "warmMathJax",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
-    );
+    t.mock.method(oldClient, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
     await lumine.packages.unloadPackage(PACKAGE_NAME);
     pack = await lumine.packages.startPackage(PACKAGE_PATH);
     store = requirePackage("./lib/store");
     const client = requirePackage("./lib/mathjax-client");
-    t.mock.method(
-      client,
-      "warmMathJax",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
-    );
+    t.mock.method(client, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
     oldStore.emitter.emit("did-add-kernel", {});
     await Promise.resolve();
     assert.equal(oldClient.warmMathJax.mock.callCount(), 0);

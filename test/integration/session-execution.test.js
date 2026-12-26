@@ -30,22 +30,8 @@ describe("public editorless session execution", () => {
       return kernel;
     });
     store.updateEditor(editor);
-    t.mock.getter(
-      store,
-      "kernel",
-      (
-        (value) => () =>
-          value
-      )(kernels[0]),
-    );
-    t.mock.method(
-      lumine.workspace,
-      "open",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve(null)),
-    );
+    t.mock.getter(store, "kernel", globalThis.mockResult.value(kernels[0]));
+    t.mock.method(lumine.workspace, "open", globalThis.mockResult.value(Promise.resolve(null)));
   });
   afterEach(async () => {
     for (const kernel of kernels) kernel.destroy();

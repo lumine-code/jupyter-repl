@@ -18,10 +18,7 @@ describe("KernelPicker capabilities", () => {
       t.mock.method(
         editor,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )({ line: "# " }),
+        globalThis.mockResult.resolve({ line: "# " }),
       );
       t.mock.method(buffer, "lineLengthForRow", () => length);
       t.mock.method(buffer, "lineForRow", () => {
@@ -30,10 +27,7 @@ describe("KernelPicker capabilities", () => {
       t.mock.method(
         buffer,
         "getTextInRange",
-        (
-          (value) => () =>
-            value
-        )("#:: old".padEnd(4096, "x")),
+        globalThis.mockResult.value("#:: old".padEnd(4096, "x")),
       );
       t.mock.method(buffer, "setTextInRange", () => {});
       await picker.insertKernelComment({ name: "python3" });
@@ -70,10 +64,7 @@ describe("KernelPicker capabilities", () => {
       t.mock.method(
         editor,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            value
-        )(delimiters.promise),
+        globalThis.mockResult.value(delimiters.promise),
       );
       const pending = picker.insertKernelComment({ name: "python3" });
       editor.getPath.mock.mockImplementation(() => "new.py");
@@ -95,10 +86,7 @@ describe("KernelPicker capabilities", () => {
       t.mock.method(
         editor,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            value
-        )(delimiters.promise),
+        globalThis.mockResult.value(delimiters.promise),
       );
       const pending = picker.insertKernelComment({ name: "python3" }, controller.signal);
       controller.abort();
@@ -122,18 +110,12 @@ describe("KernelPicker capabilities", () => {
       const lookup = t.mock.method(
         first,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            value
-        )(delimiters.promise),
+        globalThis.mockResult.value(delimiters.promise),
       );
       t.mock.method(
         second,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )({ line: "#" }),
+        globalThis.mockResult.resolve({ line: "#" }),
       );
       await picker.toggle({ editor: first });
       await picker.selectList.selectIndex(0);
@@ -182,26 +164,13 @@ describe("KernelPicker capabilities", () => {
     t.mock.method(
       picker.selectList,
       "setLoadingState",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
+      globalThis.mockResult.value(Promise.resolve()),
     );
-    t.mock.method(
-      picker.selectList,
-      "setItems",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
-    );
+    t.mock.method(picker.selectList, "setItems", globalThis.mockResult.value(Promise.resolve()));
     t.mock.method(
       picker.selectList,
       "clearLoadingState",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve()),
+      globalThis.mockResult.value(Promise.resolve()),
     );
     const pending = picker.updateKernels();
     await Promise.resolve();

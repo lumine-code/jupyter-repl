@@ -94,22 +94,8 @@ describe("local recovery controller boundaries", () => {
       return handle;
     });
     t.mock.method(globalThis, "clearInterval", (handle) => intervals.delete(handle));
-    t.mock.method(
-      lumine.window,
-      "onWillDestroy",
-      (
-        (value) => () =>
-          value
-      )(new Disposable()),
-    );
-    t.mock.method(
-      lumine.notifications,
-      "addError",
-      (
-        (value) => () =>
-          value
-      )({ dismiss() {} }),
-    );
+    t.mock.method(lumine.window, "onWillDestroy", globalThis.mockResult.value(new Disposable()));
+    t.mock.method(lumine.notifications, "addError", globalThis.mockResult.value({ dismiss() {} }));
     kernel = transport(t);
     controller = kernel._recoveryOwner();
   });

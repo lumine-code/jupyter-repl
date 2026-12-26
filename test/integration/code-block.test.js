@@ -129,10 +129,7 @@ describe("comment delimiter lookup", () => {
   beforeEach(() => refreshPackageModules());
   it("uses the first non-whitespace position and a block opener fallback", (testContext) => {
     const getCommentDelimitersForBufferPosition = testContext.mock.fn(
-      (
-        (value) => () =>
-          value
-      )({ block: ["<!-- ", " -->"] }),
+      globalThis.mockResult.value({ block: ["<!-- ", " -->"] }),
     );
     const editor = {
       getCursorBufferPosition: () => ({ row: 3, column: 14 }),
@@ -157,10 +154,7 @@ describe("Python compound blocks without syntax-tree or fold support", () => {
     testContext.mock.method(
       editor,
       "getGrammar",
-      (
-        (value) => () =>
-          value
-      )({ scopeName: "source.python", name: "Python" }),
+      globalThis.mockResult.value({ scopeName: "source.python", name: "Python" }),
     );
     testContext.mock.method(editor, "getSyntaxNodeAtBufferPosition", () => null);
     testContext.mock.method(editor, "isFoldableAtBufferRow", () => false);
@@ -222,10 +216,7 @@ describe("Python compound blocks without syntax-tree or fold support", () => {
     const resolve = testContext.mock.method(
       require("../../lib/execution-context"),
       "kernelForEditor",
-      (
-        (value) => () =>
-          value
-      )({
+      globalThis.mockResult.value({
         language: "python",
       }),
     );

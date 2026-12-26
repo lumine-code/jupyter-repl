@@ -177,10 +177,7 @@ describe("batch inline feedback", () => {
     const batchSpy = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),

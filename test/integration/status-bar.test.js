@@ -222,21 +222,9 @@ describe("status bar consumer", () => {
     const store = fakeStore(fakeKernel());
     store.subscriptions = { add: t.mock.fn() };
     const statusBar = {
-      addLeftTile: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )({ destroy: t.mock.fn() }),
-      ),
+      addLeftTile: t.mock.fn(globalThis.mockResult.value({ destroy: t.mock.fn() })),
     };
-    t.mock.method(
-      lumine.tooltips,
-      "add",
-      (
-        (value) => () =>
-          value
-      )({ dispose: () => {} }),
-    );
+    t.mock.method(lumine.tooltips, "add", globalThis.mockResult.value({ dispose: () => {} }));
     const dispatchSpy = t.mock.method(lumine.commands, "dispatch", () => {});
     const consumer = new StatusBarConsumer();
 

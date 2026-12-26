@@ -212,10 +212,7 @@ describe("WebSocket kernel restart", () => {
     };
     remote.requestExecute.mock.mockImplementation(() => future);
     remote.requestComplete.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
+      globalThis.mockResult.value(new Promise(() => {})),
     );
     transport.execute("old()", (message) => results.push(message.content.ename));
     transport.complete("old", (message) => results.push(message.content.ename));
@@ -385,12 +382,7 @@ describe("WebSocket kernel restart", () => {
 
     t.mock.method(lumine.notifications, "addError", () => {});
     const pending = Promise.withResolvers();
-    gateway.restart.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(pending.promise),
-    );
+    gateway.restart.mock.mockImplementation(globalThis.mockResult.value(pending.promise));
     const lost = t.mock.fn();
     transport.onDidLoseKernel(lost);
     const restarted = transport.restart();
@@ -475,12 +467,7 @@ describe("WebSocket kernel restart", () => {
   });
 
   it("can shut down the remote session while the REST restart is pending", async () => {
-    gateway.restart.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
-    );
+    gateway.restart.mock.mockImplementation(globalThis.mockResult.value(new Promise(() => {})));
     const restarted = transport.restart();
     await flushMicrotasks();
     await transport.shutdown();

@@ -159,10 +159,7 @@ describe("traceback navigation through the published hyperclick provider", () =>
       const open = t.mock.method(
         lumine.workspace,
         "open",
-        (
-          (value) => () =>
-            value
-        )(Promise.resolve({})),
+        globalThis.mockResult.value(Promise.resolve({})),
       );
       mouse("mousemove", span);
       const plainDown = mouse("mousedown", span);
@@ -344,19 +341,9 @@ describe("traceback navigation through the published hyperclick provider", () =>
     const wordRange = t.mock.method(
       controller,
       "wordRangeForEvent",
-      (
-        (value) => () =>
-          value
-      )(new Range([0, 0], [0, 5])),
+      globalThis.mockResult.value(new Range([0, 0], [0, 5])),
     );
-    t.mock.method(
-      document,
-      "elementFromPoint",
-      (
-        (value) => () =>
-          value
-      )(view.element),
-    );
+    t.mock.method(document, "elementFromPoint", globalThis.mockResult.value(view.element));
     mouse("mousemove", view.element, true);
     mouse("mousedown", view.element, true);
     mouse("click", view.element, true);

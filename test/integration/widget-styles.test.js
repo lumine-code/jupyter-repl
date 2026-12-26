@@ -227,10 +227,7 @@ describe("the widget stylesheets", () => {
       t.mock.method(
         lumine.themes.applicationDelegate,
         "invokeApp",
-        (
-          (value) => () =>
-            value
-        )(Promise.resolve("#123456")),
+        globalThis.mockResult.value(Promise.resolve("#123456")),
       );
       lumine.config.set("theme.accentSource", "system");
       await lumine.themes.refreshSystemAccentColor();

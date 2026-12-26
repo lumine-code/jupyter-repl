@@ -14,14 +14,7 @@ describe("jupyter-repl gateways config", () => {
 
   beforeEach((t) => {
     configDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jupyter-repl-config-")));
-    t.mock.method(
-      lumine,
-      "getConfigDirPath",
-      (
-        (value) => () =>
-          value
-      )(configDir),
-    );
+    t.mock.method(lumine, "getConfigDirPath", globalThis.mockResult.value(configDir));
   });
 
   afterEach(() => {

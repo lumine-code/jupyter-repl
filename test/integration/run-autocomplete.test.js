@@ -138,10 +138,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const rendered = t.mock.method(
       require("../../lib/result"),
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -171,10 +168,7 @@ describe("Run autocomplete cancellation boundary", () => {
     t.mock.method(
       codeManager,
       "findCodeBlock",
-      (
-        (value) => () =>
-          value
-      )({ code: "a1", row: 0 }),
+      globalThis.mockResult.value({ code: "a1", row: 0 }),
     );
     t.mock.method(codeManager, "moveDown", () => calls.push("move"));
     const receipt = await notebookCommands(current).run(true, { target: editor.element });
@@ -224,10 +218,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const rendered = t.mock.method(
       require("../../lib/result"),
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -311,10 +302,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const find = t.mock.method(
       codeManager,
       "findCodeBlock",
-      (
-        (value) => () =>
-          value
-      )(held.promise),
+      globalThis.mockResult.value(held.promise),
     );
     const move = t.mock.method(codeManager, "moveDown", () => {});
     editor.setSelectedBufferRange([
@@ -366,10 +354,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const rendered = t.mock.method(
       require("../../lib/result"),
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),

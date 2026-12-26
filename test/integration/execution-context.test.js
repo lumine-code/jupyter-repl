@@ -155,10 +155,7 @@ describe("worker execution grammar", () => {
     const lookup = t.mock.method(
       editor,
       "getScopeDescriptorsForBufferPositions",
-      (
-        (value) => () =>
-          value
-      )(held.promise),
+      globalThis.mockResult.value(held.promise),
     );
     const pending = captureEditorContext(store, editor);
     assert.deepEqual(lookup.mock.calls.at(0).arguments[0][0].toArray(), [401, 3]);

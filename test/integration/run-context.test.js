@@ -71,10 +71,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "error",
         success: false,
       }),
@@ -108,10 +105,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -147,10 +141,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: null,
@@ -182,10 +173,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: null,
@@ -209,10 +197,7 @@ describe("run command context", () => {
     const batch = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ status: "ok", success: true }),
+      globalThis.mockResult.resolve({ status: "ok", success: true }),
     );
     const [receipt] = await lumine.commands.dispatch(
       first.element,
@@ -284,10 +269,7 @@ describe("run command context", () => {
     const batch = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ status: "ok", success: true }),
+      globalThis.mockResult.resolve({ status: "ok", success: true }),
     );
     const receipt = await main.run(true, { target: first.element });
     assert.equal((await receipt.done).status, "ok");
@@ -315,10 +297,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: null,
@@ -360,10 +339,7 @@ describe("run command context", () => {
     t.mock.method(
       first,
       "getPath",
-      (
-        (value) => () =>
-          value
-      )(path.join(process.cwd(), "saved-request.txt")),
+      globalThis.mockResult.value(path.join(process.cwd(), "saved-request.txt")),
     );
     activate(second);
     finish([{ code: "first()", row: 0, cellType: "code" }]);
@@ -377,19 +353,9 @@ describe("run command context", () => {
     const file = t.mock.method(
       first,
       "getPath",
-      (
-        (value) => () =>
-          value
-      )(path.join(process.cwd(), "original.txt")),
+      globalThis.mockResult.value(path.join(process.cwd(), "original.txt")),
     );
-    t.mock.getter(
-      store,
-      "kernel",
-      (
-        (value) => () =>
-          value
-      )(firstKernel),
-    );
+    t.mock.getter(store, "kernel", globalThis.mockResult.value(firstKernel));
     first.setSelectedBufferRange([
       [0, 0],
       [0, 7],
@@ -407,10 +373,7 @@ describe("run command context", () => {
     const pending = main.run(false, { target: first.element });
     await started.promise;
     file.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(path.join(process.cwd(), "renamed.txt")),
+      globalThis.mockResult.value(path.join(process.cwd(), "renamed.txt")),
     );
     held.resolve([{ code: "first()", row: 0, cellType: "code" }]);
     await pending;
@@ -423,10 +386,7 @@ describe("run command context", () => {
     const single = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: null,
@@ -461,10 +421,7 @@ describe("run command context", () => {
     const batch = t.mock.method(
       result,
       "createResultBatch",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({ status: "ok", success: true }),
+      globalThis.mockResult.resolve({ status: "ok", success: true }),
     );
     const [receipt] = await lumine.commands.dispatch(
       first.element,

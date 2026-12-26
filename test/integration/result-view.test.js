@@ -222,26 +222,13 @@ describe("the result bubble", () => {
   it("keeps the chrome beside reserved scrollbar gutters", (t) => {
     // It sits inside the box, so a bar the display grows is a gutter it has to
     // clear — otherwise a button lands on the bar and the grip takes its drag.
-    t.mock.method(
-      lumine.scrollbars,
-      "getGeometry",
-      (
-        (value) => () =>
-          value
-      )({
-        verticalSize: 13,
-        horizontalSize: 11,
-        canScrollVertically: true,
-        canScrollHorizontally: true,
-      }),
-    );
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
-    etch.updateSync(component);
-    globalThis.attachToDOM(component.element);
-    component.afterRender();
-    etch.updateSync(component);
+    t.mock.method(lumine.scrollbars, "getGeometry", () => ({
+      verticalSize: 13,
+      horizontalSize: 11,
+      canScrollVertically: true,
+      canScrollHorizontally: true,
+    }));
+    attachOverflowingResult();
 
     assert.equal(component.gutterRight, 13);
     assert.equal(component.gutterBottom, 11);
@@ -254,14 +241,37 @@ describe("the result bubble", () => {
     );
   });
 
-  it("offers expand only while the content overflows, and toggles it", () => {
+  function renderStream(text, props) {
     const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
+    store.appendOutput(stream(text));
+    component = build(store, props);
     etch.updateSync(component);
+    return component.refs.display;
+  }
+
+  function attachOverflowingResult(props) {
+    renderStream("line\n".repeat(200), props);
     globalThis.attachToDOM(component.element);
     component.afterRender();
     etch.updateSync(component);
+  }
+
+  function observeWheel(t, { scrollable = true } = {}) {
+    const display = renderStream(scrollable ? "line\n".repeat(200) : "one line\n");
+    Object.defineProperties(display, {
+      clientHeight: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: scrollable ? 200 : 100 },
+      clientWidth: { configurable: true, value: 100 },
+      scrollWidth: { configurable: true, value: 100 },
+      scrollTop: { configurable: true, value: 0, writable: true },
+    });
+    const outerWheel = t.mock.fn();
+    component.element.addEventListener("wheel", outerWheel);
+    return { display, outerWheel };
+  }
+
+  it("offers expand only while the content overflows, and toggles it", () => {
+    attachOverflowingResult();
 
     const expand = component.element.querySelector(".result-expand");
     assert.notEqual(expand, null);
@@ -276,21 +286,7 @@ describe("the result bubble", () => {
 
   it("does not cascade wheel scrolling from a scrollable result into the editor", (t) => {
     setOutputScrollChaining(t, false);
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
-    etch.updateSync(component);
-
-    const display = component.refs.display;
-    Object.defineProperties(display, {
-      clientHeight: { configurable: true, value: 100 },
-      scrollHeight: { configurable: true, value: 200 },
-      clientWidth: { configurable: true, value: 100 },
-      scrollWidth: { configurable: true, value: 100 },
-      scrollTop: { configurable: true, value: 0, writable: true },
-    });
-    const outerWheel = t.mock.fn();
-    component.element.addEventListener("wheel", outerWheel);
+    const { display, outerWheel } = observeWheel(t);
 
     display.scrollTop = 0;
     display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -10 }));
@@ -302,21 +298,7 @@ describe("the result bubble", () => {
 
   it("can enable scroll chaining from a result edge into the editor", (t) => {
     setOutputScrollChaining(t, true);
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
-    etch.updateSync(component);
-
-    const display = component.refs.display;
-    Object.defineProperties(display, {
-      clientHeight: { configurable: true, value: 100 },
-      scrollHeight: { configurable: true, value: 200 },
-      clientWidth: { configurable: true, value: 100 },
-      scrollWidth: { configurable: true, value: 100 },
-      scrollTop: { configurable: true, value: 0, writable: true },
-    });
-    const outerWheel = t.mock.fn();
-    component.element.addEventListener("wheel", outerWheel);
+    const { display, outerWheel } = observeWheel(t);
 
     display.scrollTop = 50;
     display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
@@ -328,20 +310,7 @@ describe("the result bubble", () => {
   });
 
   it("lets wheel events pass through a result that has no scrolling", (t) => {
-    const store = blockStore();
-    store.appendOutput(stream("one line\n"));
-    component = build(store);
-    etch.updateSync(component);
-
-    const display = component.refs.display;
-    Object.defineProperties(display, {
-      clientHeight: { configurable: true, value: 100 },
-      scrollHeight: { configurable: true, value: 100 },
-      clientWidth: { configurable: true, value: 100 },
-      scrollWidth: { configurable: true, value: 100 },
-    });
-    const outerWheel = t.mock.fn();
-    component.element.addEventListener("wheel", outerWheel);
+    const { display, outerWheel } = observeWheel(t, { scrollable: false });
 
     display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
 
@@ -349,14 +318,8 @@ describe("the result bubble", () => {
   });
 
   it("resizes from the grip, clamps to a floor, and can be put back", (t) => {
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
     const onUserResize = t.mock.fn();
-    component = build(store, { onUserResize });
-    etch.updateSync(component);
-    globalThis.attachToDOM(component.element);
-    component.afterRender();
-    etch.updateSync(component);
+    attachOverflowingResult({ onUserResize });
 
     const display = component.refs.display;
     const width = display.offsetWidth;
@@ -398,13 +361,7 @@ describe("the result bubble", () => {
   it("hands the box back to expand when it is toggled after a drag", () => {
     // Both answer the same question, so the last one asked wins: fitting to the
     // content cannot leave a dragged height capping it.
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
-    etch.updateSync(component);
-    globalThis.attachToDOM(component.element);
-    component.afterRender();
-    etch.updateSync(component);
+    attachOverflowingResult();
 
     press(component.element.querySelector(".result-resize"), 500, 500);
     drag(400, 400);
@@ -450,20 +407,35 @@ describe("the result bubble", () => {
   });
 
   it("scrolls to the bottom of a block result", () => {
-    const store = blockStore();
-    store.appendOutput(stream("line\n".repeat(200)));
-    component = build(store);
-    etch.updateSync(component);
-
-    const display = component.refs.display;
-    // jsdom-less headless layout still reports zero heights for a detached
-    // subtree, so assert the write happened rather than a particular offset.
-    display.scrollTop = 5;
+    const display = renderStream("line\n".repeat(200));
+    // Detached layout otherwise clamps every offset to zero, even if the
+    // component never writes the new bottom position.
+    Object.defineProperties(display, {
+      scrollTop: { configurable: true, writable: true, value: 5 },
+      scrollHeight: { configurable: true, value: 300 },
+      clientHeight: { configurable: true, value: 100 },
+    });
     component.afterRender();
-
-    assert.equal(display.scrollTop, 0);
+    assert.equal(display.scrollTop, 200);
   });
 });
+
+function controlResizeObserver(t, onCreate) {
+  // Use a real constructor here. A proxy around Chromium’s native observer
+  // can leave instances without the browser’s internal observer slots.
+  const previous = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      onCreate?.(callback);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  t.after(() => {
+    globalThis.ResizeObserver = previous;
+  });
+}
 
 describe("measuring after attachment", () => {
   beforeEach(async () => {
@@ -504,61 +476,40 @@ describe("measuring after attachment", () => {
     assert.notEqual(component.element.querySelector(".result-expand"), null);
   });
 
-  it("middle click closes the result wherever on it the press lands", async () => {
-    // The same gesture that closes a tab; the listener sits on the wrapper,
-    // so the status icon, an inline value and a block all answer to it.
+  async function openResults(t, count = 1) {
     const ResultView = require("../../lib/components/result-view");
     const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const view = new ResultView(markers, editor, 0, true);
-      view.outputStore.appendOutput(stream("42\n"));
-      etch.updateSync(view.component);
-
-      view.component.element.dispatchEvent(
-        new MouseEvent("mousedown", { button: 1, bubbles: true }),
-      );
-
-      assert.equal(view.destroyed, true);
-      assert.equal(markers.markers.size, 0);
-      assert.equal(markers.bubblesByRow.size, 0);
+    // Drive resize delivery explicitly while unrelated browser layout settles.
+    controlResizeObserver(t);
+    const editor = await lumine.workspace.open();
+    const markers = new MarkerStore();
+    const views = [];
+    t.after(() => {
+      for (const view of views) if (!view.destroyed) view.destroy();
       editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    });
+    for (let row = 0; row < count; row++) views.push(new ResultView(markers, editor, row, true));
+    return { editor, markers, views, view: views[0] };
+  }
+
+  it("middle click closes the result wherever on it the press lands", async (t) => {
+    const { markers, view } = await openResults(t);
+    view.outputStore.appendOutput(stream("42\n"));
+    etch.updateSync(view.component);
+
+    view.component.element.dispatchEvent(new MouseEvent("mousedown", { button: 1, bubbles: true }));
+
+    assert.equal(view.destroyed, true);
+    assert.equal(markers.markers.size, 0);
+    assert.equal(markers.bubblesByRow.size, 0);
   });
 
   it("the resize hook re-renders the component", async (t) => {
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    // The constructor arms a real observer; the hook is driven by hand here.
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const view = new ResultView(markers, editor, 0, true);
-      const updates = t.mock.method(view.component, "update");
+    const { view } = await openResults(t);
+    const updates = t.mock.method(view.component, "update");
 
-      view.handleElementResize();
-      assert.ok(updates.mock.callCount() > 0);
-
-      view.destroy();
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    view.handleElementResize();
+    assert.ok(updates.mock.callCount() > 0);
   });
 
   it("pins the editor's scroll anchor to the bubble for the length of a drag", async (t) => {
@@ -567,51 +518,27 @@ describe("measuring after attachment", () => {
     // the viewport midpoint — still. Either slides this bubble by whatever the
     // drag just added, so the grip climbs out from under the pointer. For a
     // drag the bubble is the thing that must not move, so it takes the anchor.
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const view = new ResultView(markers, editor, 0, true);
-      const dispose = t.mock.fn();
-      const pin = t.mock.method(
-        editor.element,
-        "pinScrollAnchorToBlockDecoration",
-        (
-          (value) => () =>
-            value
-        )({
-          dispose,
-        }),
-      );
+    const { editor, view } = await openResults(t);
+    const dispose = t.mock.fn();
+    const pin = t.mock.method(editor.element, "pinScrollAnchorToBlockDecoration", () => ({
+      dispose,
+    }));
+    view.setUserResizing(true);
+    globalThis.assertCalledWith(pin, view.decoration);
+    assert.equal(dispose.mock.callCount(), 0);
 
-      view.setUserResizing(true);
-      globalThis.assertCalledWith(pin, view.decoration);
-      assert.equal(dispose.mock.callCount(), 0);
+    // One gesture, one pin: a repeat start must not strand the first.
+    view.setUserResizing(true);
+    assert.equal(pin.mock.callCount(), 1);
 
-      // One gesture, one pin: a repeat start must not strand the first.
-      view.setUserResizing(true);
-      assert.equal(pin.mock.callCount(), 1);
+    view.setUserResizing(false);
+    assert.equal(dispose.mock.callCount(), 1);
 
-      view.setUserResizing(false);
-      assert.equal(dispose.mock.callCount(), 1);
-
-      // A bubble closed mid-drag must not leave the anchor pinned to a
-      // decoration that is about to stop existing.
-      view.setUserResizing(true);
-      view.destroy();
-      assert.equal(dispose.mock.callCount(), 2);
-
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    // A bubble closed mid-drag must not leave the anchor pinned to a
+    // decoration that is about to stop existing.
+    view.setUserResizing(true);
+    view.destroy();
+    assert.equal(dispose.mock.callCount(), 2);
   });
 
   it("keeps claiming re-measures for as long as the grip is held", async (t) => {
@@ -621,53 +548,34 @@ describe("measuring after attachment", () => {
     // leaves the quiet gap that refills the budget — without the bypass the
     // allowance runs out four frames in and the editor holds the pre-drag
     // height while the content reflows under it.
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+    let now = 100000;
+    t.mock.method(Date, "now", () => now);
+    const { view } = await openResults(t);
+    // claimSelfResize answers false for anything detached, since a detached
+    // bubble has no layout to have resized.
+    globalThis.attachToDOM(view.element);
+    assert.equal(document.contains(view.element), true);
+
+    const frame = (height) => {
+      now += 16;
+      return view.claimSelfResize([{ borderBoxSize: [{ blockSize: height }] }]);
     };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      // Both halves of the budget are wall-clock, and the runner's clock does
-      // not advance on its own; drive it by hand so a frame is a frame.
-      let now = 100000;
-      t.mock.method(Date, "now", () => now);
-      const view = new ResultView(markers, editor, 0, true);
-      // claimSelfResize answers false for anything detached, since a detached
-      // bubble has no layout to have resized.
-      globalThis.attachToDOM(view.element);
-      assert.equal(document.contains(view.element), true);
+    const frames = (count, base) => Array.from({ length: count }, (_, i) => frame(base + i));
 
-      const frame = (height) => {
-        now += 16;
-        return view.claimSelfResize([{ borderBoxSize: [{ blockSize: height }] }]);
-      };
-      const frames = (count, base) => Array.from({ length: count }, (_, i) => frame(base + i));
+    // Unaided, a run of frames spends the burst allowance and then starves:
+    // no gap between them is ever long enough to refill it.
+    assert.deepEqual(frames(6, 100), [true, true, true, true, false, false]);
 
-      // Unaided, a run of frames spends the burst allowance and then starves:
-      // no gap between them is ever long enough to refill it.
-      assert.deepEqual(frames(6, 100), [true, true, true, true, false, false]);
+    // Held, every frame claims — for as long as the gesture runs.
+    view.component.props.onUserResize(true);
+    assert.deepEqual(frames(8, 200), [true, true, true, true, true, true, true, true]);
 
-      // Held, every frame claims — for as long as the gesture runs.
-      view.component.props.onUserResize(true);
-      assert.deepEqual(frames(8, 200), [true, true, true, true, true, true, true, true]);
-
-      // Released, and the budget is in charge again: still starved, until a gap
-      // long enough to be something other than a drag refills it.
-      view.component.props.onUserResize(false);
-      assert.equal(frame(300), false);
-      now += ResultView.SELF_RESIZE_BURST_MS;
-      assert.equal(frame(301), true);
-
-      view.destroy();
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    // Released, and the budget is in charge again: still starved, until a gap
+    // long enough to be something other than a drag refills it.
+    view.component.props.onUserResize(false);
+    assert.equal(frame(300), false);
+    now += view.constructor.SELF_RESIZE_BURST_MS;
+    assert.equal(frame(301), true);
   });
 
   it("asks the editor to re-measure the decoration once per content change", async (t) => {
@@ -677,52 +585,35 @@ describe("measuring after attachment", () => {
     // observer fires — without an explicit invalidation the editor keeps the
     // queued icon's height and the document grows bubble by bubble as
     // scrolling reveals them.
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const view = new ResultView(markers, editor, 0, true);
-      const invalidations = t.mock.method(
-        editor.element,
-        "invalidateBlockDecorationDimensions",
-        () => {},
-      );
-      view.outputStore.appendOutput(stream("line\n".repeat(50)));
-      etch.updateSync(view.component);
-      view.component.afterRender();
-      globalThis.assertCalledWith(invalidations, view.decoration);
-      assert.equal(invalidations.mock.callCount(), 1);
+    const { editor, view } = await openResults(t);
+    const invalidations = t.mock.method(
+      editor.element,
+      "invalidateBlockDecorationDimensions",
+      () => {},
+    );
+    view.outputStore.appendOutput(stream("line\n".repeat(50)));
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    globalThis.assertCalledWith(invalidations, view.decoration);
+    assert.equal(invalidations.mock.callCount(), 1);
 
-      // A re-render without new content — the round trip a measurement pass
-      // itself causes — must not re-invalidate, or measuring would loop.
-      etch.updateSync(view.component);
-      view.component.afterRender();
-      assert.equal(invalidations.mock.callCount(), 1);
+    // A re-render without new content — the round trip a measurement pass
+    // itself causes — must not re-invalidate, or measuring would loop.
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    assert.equal(invalidations.mock.callCount(), 1);
 
-      // A further chunk inside the throttle window coalesces to a trailing
-      // re-measure: streaming must not move the subtree into the editor's
-      // measuring area every frame.
-      view.outputStore.appendOutput(stream("more\n"));
-      etch.updateSync(view.component);
-      view.component.afterRender();
-      assert.equal(invalidations.mock.callCount(), 1);
+    // A further chunk inside the throttle window coalesces to a trailing
+    // re-measure: streaming must not move the subtree into the editor's
+    // measuring area every frame.
+    view.outputStore.appendOutput(stream("more\n"));
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    assert.equal(invalidations.mock.callCount(), 1);
 
-      const ResultViewClass = view.constructor;
-      t.mock.timers.tick(ResultViewClass.DETACHED_MEASURE_THROTTLE_MS + 50);
-      assert.equal(invalidations.mock.callCount(), 2);
-
-      view.destroy();
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    const ResultViewClass = view.constructor;
+    t.mock.timers.tick(ResultViewClass.DETACHED_MEASURE_THROTTLE_MS + 50);
+    assert.equal(invalidations.mock.callCount(), 2);
   });
 
   it("measures an attached bubble synchronously, in the frame that grew it", async (t) => {
@@ -730,105 +621,60 @@ describe("measuring after attachment", () => {
     // visible result pushed the content for one frame before the anchored
     // scroll caught up. The bubble knows it grew before the frame paints, and
     // runs the editor's measure-and-compensate pass in that same frame.
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const view = new ResultView(markers, editor, 0, true);
-      const invalidations = t.mock.method(
-        editor.element,
-        "invalidateBlockDecorationDimensions",
-        () => {},
-      );
-      const syncUpdates = editor.component
-        ? t.mock.method(editor.component, "updateSync", () => {})
-        : null;
-      globalThis.attachToDOM(view.element);
+    const { editor, view } = await openResults(t);
+    const invalidations = t.mock.method(
+      editor.element,
+      "invalidateBlockDecorationDimensions",
+      () => {},
+    );
+    const syncUpdates = t.mock.method(editor.component, "updateSync", () => {});
+    globalThis.attachToDOM(view.element);
 
-      view.outputStore.appendOutput(stream("line\n".repeat(50)));
-      etch.updateSync(view.component);
-      view.component.afterRender();
+    view.outputStore.appendOutput(stream("line\n".repeat(50)));
+    etch.updateSync(view.component);
+    view.component.afterRender();
 
-      globalThis.assertCalledWith(invalidations, view.decoration);
-      // One update flushes every bubble that grew this frame, so it is queued
-      // on the editor's document scheduler — after they have all invalidated,
-      // still before the frame paints.
-      await lumine.views.getNextUpdatePromise();
-      if (syncUpdates) {
-        assert.ok(syncUpdates.mock.callCount() > 0);
-        assert.equal(syncUpdates.mock.callCount(), 1);
-      }
+    globalThis.assertCalledWith(invalidations, view.decoration);
+    // One update flushes every bubble that grew this frame, so it is queued
+    // on the editor's document scheduler — after they have all invalidated,
+    // still before the frame paints.
+    await lumine.views.getNextUpdatePromise();
+    assert.equal(syncUpdates.mock.callCount(), 1);
 
-      // A content-free re-render must not re-measure — the gate that stops
-      // the measurement round trip from looping applies here too.
-      invalidations.mock.resetCalls();
-      etch.updateSync(view.component);
-      view.component.afterRender();
-      assert.equal(invalidations.mock.callCount(), 0);
-
-      view.destroy();
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
-    }
+    // A content-free re-render must not re-measure — the gate that stops
+    // the measurement round trip from looping applies here too.
+    invalidations.mock.resetCalls();
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    assert.equal(invalidations.mock.callCount(), 0);
   });
 
   it("updates the editor once for every bubble that grew in the same frame", async (t) => {
     // A run-all fills many bubbles per frame. Each has to invalidate its own
     // decoration, but one editor update flushes all of them — twenty asking
     // separately measured at half the wall time of a twenty-bubble run.
-    const ResultView = require("../../lib/components/result-view");
-    const MarkerStore = require("../../lib/store/markers");
-    const previousResizeObserver = global.ResizeObserver;
-    global.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-    try {
-      const editor = await lumine.workspace.open();
-      const markers = new MarkerStore();
-      const views = [0, 1, 2, 3, 4].map((row) => new ResultView(markers, editor, row, true));
-      for (const view of views) {
-        globalThis.attachToDOM(view.element);
-      }
-      const invalidations = t.mock.method(
-        editor.element,
-        "invalidateBlockDecorationDimensions",
-        () => {},
-      );
-      const syncUpdates = editor.component
-        ? t.mock.method(editor.component, "updateSync", () => {})
-        : null;
-
-      for (const view of views) {
-        view.outputStore.appendOutput(stream("line\n".repeat(20)));
-        etch.updateSync(view.component);
-        view.component.afterRender();
-      }
-      await lumine.views.getNextUpdatePromise();
-
-      // Every bubble still reports its own decoration as dirty...
-      assert.equal(invalidations.mock.callCount(), views.length);
-      // ...and they are flushed together.
-      if (syncUpdates) {
-        assert.equal(syncUpdates.mock.callCount(), 1);
-      }
-
-      for (const view of views) {
-        view.destroy();
-      }
-      editor.destroy();
-    } finally {
-      global.ResizeObserver = previousResizeObserver;
+    const { editor, views } = await openResults(t, 5);
+    for (const view of views) {
+      globalThis.attachToDOM(view.element);
     }
+    const invalidations = t.mock.method(
+      editor.element,
+      "invalidateBlockDecorationDimensions",
+      () => {},
+    );
+    const syncUpdates = t.mock.method(editor.component, "updateSync", () => {});
+
+    for (const view of views) {
+      view.outputStore.appendOutput(stream("line\n".repeat(20)));
+      etch.updateSync(view.component);
+      view.component.afterRender();
+    }
+    await lumine.views.getNextUpdatePromise();
+
+    // Every bubble still reports its own decoration as dirty...
+    assert.equal(invalidations.mock.callCount(), views.length);
+    // ...and they are flushed together.
+    assert.equal(syncUpdates.mock.callCount(), 1);
   });
 });
 
@@ -914,22 +760,15 @@ describe("a bubble whose content resizes itself", () => {
   let invalidations;
   let deliver;
   let now;
-  let previousResizeObserver;
 
   beforeEach(async (t) => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
-    previousResizeObserver = global.ResizeObserver;
     // Capture the callback so an observation can be delivered by hand, with a
     // height — which is what the gate reads.
-    global.ResizeObserver = class {
-      constructor(callback) {
-        deliver = (blockSize) => callback([{ borderBoxSize: [{ blockSize }] }]);
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
+    controlResizeObserver(t, (callback) => {
+      deliver = (blockSize) => callback([{ borderBoxSize: [{ blockSize }] }]);
+    });
     editor = await lumine.workspace.open();
     view = new ResultView(new MarkerStore(), editor, 0, true);
     globalThis.attachToDOM(view.element);
@@ -941,7 +780,6 @@ describe("a bubble whose content resizes itself", () => {
   afterEach(() => {
     view?.destroy();
     editor?.destroy();
-    global.ResizeObserver = previousResizeObserver;
     view = null;
     editor = null;
     deliver = null;
@@ -967,25 +805,25 @@ describe("a bubble whose content resizes itself", () => {
     assert.equal(invalidations.mock.callCount(), 0);
   });
 
-  it("stops asking when it oscillates with its own measurement", () => {
-    // Content sized from the box it is measured in alternates between two
-    // genuinely different heights, so neither the echo check nor the dirty flag
-    // catches it. This is the anti-loop assertion.
+  function oscillate() {
     for (let i = 0; i < 20; i++) {
       deliver(i % 2 === 0 ? 400 : 500);
       etch.updateSync(view.component);
       view.component.afterRender();
     }
+  }
+
+  it("stops asking when it oscillates with its own measurement", () => {
+    // Content sized from the box it is measured in alternates between two
+    // genuinely different heights, so neither the echo check nor the dirty flag
+    // catches it. This is the anti-loop assertion.
+    oscillate();
 
     assert.equal(invalidations.mock.callCount(), ResultView.SELF_RESIZE_BUDGET);
   });
 
   it("starts a fresh allowance after a quiet gap", () => {
-    for (let i = 0; i < 20; i++) {
-      deliver(i % 2 === 0 ? 400 : 500);
-      etch.updateSync(view.component);
-      view.component.afterRender();
-    }
+    oscillate();
     const spent = invalidations.mock.callCount();
 
     now += ResultView.SELF_RESIZE_BURST_MS + 1;

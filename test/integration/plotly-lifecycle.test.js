@@ -18,34 +18,12 @@ describe("Plotly output lifecycle", () => {
   beforeEach((t) => {
     plotly = {
       Icons: { camera: {} },
-      newPlot: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(Promise.resolve()),
-      ),
-      react: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(Promise.resolve()),
-      ),
+      newPlot: t.mock.fn(globalThis.mockResult.value(Promise.resolve())),
+      react: t.mock.fn(globalThis.mockResult.value(Promise.resolve())),
       purge: t.mock.fn(),
-      toImage: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )(Promise.resolve("data:image/png;base64,AA")),
-      ),
+      toImage: t.mock.fn(globalThis.mockResult.value(Promise.resolve("data:image/png;base64,AA"))),
     };
-    t.mock.method(
-      runtime,
-      "load",
-      (
-        (value) => () =>
-          value
-      )(plotly),
-    );
+    t.mock.method(runtime, "load", globalThis.mockResult.value(plotly));
   });
 
   afterEach(() => {
@@ -64,10 +42,7 @@ describe("Plotly output lifecycle", () => {
 
   it("contains a rejected plot initialization without replacing its root", async () => {
     plotly.newPlot.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(Promise.reject(new Error("GPU unavailable"))),
+      globalThis.mockResult.value(Promise.reject(new Error("GPU unavailable"))),
     );
     component = new PlotlyTransform({ data: figure(), fallback: "chart fallback" });
     const root = component.element;
@@ -131,10 +106,7 @@ describe("Plotly output lifecycle", () => {
   it("waits for initialization before applying the next figure", async () => {
     let finishFirst;
     plotly.newPlot.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishFirst = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishFirst = resolve))),
     );
     component = new PlotlyTransform({ data: figure(1) });
     const first = component.plotPromise;
@@ -158,10 +130,7 @@ describe("Plotly output lifecycle", () => {
   it("purges resources created after the view was destroyed", async () => {
     let finishPlot;
     plotly.newPlot.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishPlot = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishPlot = resolve))),
     );
     component = new PlotlyTransform({ data: figure() });
     await window.conditionPromise(() => plotly.newPlot.mock.callCount() === 1);
@@ -180,10 +149,7 @@ describe("Plotly output lifecycle", () => {
     component = new PlotlyTransform({ data: figure() });
     await component.plotPromise;
     plotly.toImage.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(Promise.reject(new Error("cannot export canvas"))),
+      globalThis.mockResult.value(Promise.reject(new Error("cannot export canvas"))),
     );
     await component.downloadImage(component.refs.plot);
 
@@ -195,10 +161,7 @@ describe("Plotly output lifecycle", () => {
   it("does not retain or draw a runtime imported after its view closes", async () => {
     let finishImport;
     runtime.load.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           finishImport = resolve;
         }),
@@ -218,10 +181,7 @@ describe("Plotly output lifecycle", () => {
   it("draws only the latest figure after a pending runtime import", async () => {
     let finishImport;
     runtime.load.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         new Promise((resolve) => {
           finishImport = resolve;
         }),
@@ -239,10 +199,10 @@ describe("Plotly output lifecycle", () => {
 
   it("contains an import failure and retries when a new figure arrives", async () => {
     runtime.load.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([Promise.reject(new Error("Cannot import Plotly")), Promise.resolve(plotly)]),
+      globalThis.mockResult.sequence([
+        Promise.reject(new Error("Cannot import Plotly")),
+        Promise.resolve(plotly),
+      ]),
     );
     component = new PlotlyTransform({ data: figure(1) });
     await component.plotPromise;

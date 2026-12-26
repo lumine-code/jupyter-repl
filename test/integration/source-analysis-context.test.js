@@ -11,10 +11,7 @@ describe("source analysis keeps the execution's kernel context", () => {
     resolveKernel = t.mock.method(
       require("../../lib/execution-context"),
       "kernelForEditor",
-      (
-        (value) => () =>
-          value
-      )({
+      globalThis.mockResult.value({
         language: "python",
       }),
     );
@@ -24,10 +21,7 @@ describe("source analysis keeps the execution's kernel context", () => {
     t.mock.method(
       editor,
       "getGrammar",
-      (
-        (value) => () =>
-          value
-      )({ scopeName: "source.python", name: "Python" }),
+      globalThis.mockResult.value({ scopeName: "source.python", name: "Python" }),
     );
     t.mock.method(editor, "getSyntaxNodeAtBufferPosition", () => null);
     t.mock.method(editor, "isFoldableAtBufferRow", () => false);
@@ -78,12 +72,7 @@ describe("source analysis keeps the execution's kernel context", () => {
     const run = source.selectionBlocks(editor, () => pending.cells);
     assert.deepEqual(globalThis.callArgs(resolveKernel), [[editor]]);
     await pending.started;
-    resolveKernel.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )({ language: "javascript" }),
-    );
+    resolveKernel.mock.mockImplementation(globalThis.mockResult.value({ language: "javascript" }));
     pending.resume();
 
     const blocks = await run;
@@ -99,12 +88,7 @@ describe("source analysis keeps the execution's kernel context", () => {
     const run = source.inlineBlocks(editor, 0, editor.getLastBufferRow(), () => pending.cells);
     assert.deepEqual(globalThis.callArgs(resolveKernel), [[editor]]);
     await pending.started;
-    resolveKernel.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )({ language: "javascript" }),
-    );
+    resolveKernel.mock.mockImplementation(globalThis.mockResult.value({ language: "javascript" }));
     pending.resume();
 
     const blocks = await run;

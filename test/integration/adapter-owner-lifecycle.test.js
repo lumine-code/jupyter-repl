@@ -282,10 +282,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     const createResult = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
       }),
@@ -341,10 +338,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: 1,

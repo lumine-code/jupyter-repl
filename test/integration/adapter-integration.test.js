@@ -158,12 +158,7 @@ describe("notebook adapter kernel integration", () => {
       { name: "ir", display_name: "R", language: "R" },
     ];
     const manager = {
-      getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )(specs),
-      ),
+      getAllKernelSpecs: t.mock.fn(() => Promise.resolve(specs)),
       startKernel: t.mock.fn(),
     };
 
@@ -192,12 +187,7 @@ describe("notebook adapter kernel integration", () => {
     });
     const spec = { name: "julia", display_name: "Julia", language: "julia" };
     const manager = {
-      getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([spec]),
-      ),
+      getAllKernelSpecs: t.mock.fn(globalThis.mockResult.resolve([spec])),
       startKernel: t.mock.fn(),
     };
     t.mock.method(lumine.notifications, "addError", () => {});
@@ -220,18 +210,8 @@ describe("notebook adapter kernel integration", () => {
       { name: "ir", display_name: "R", language: "R" },
     ];
     const manager = {
-      getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )(specs),
-      ),
-      updateKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )(specs),
-      ),
+      getAllKernelSpecs: t.mock.fn(() => Promise.resolve(specs)),
+      updateKernelSpecs: t.mock.fn(() => Promise.resolve(specs)),
       startKernel: t.mock.fn(),
     };
 
@@ -251,10 +231,7 @@ describe("notebook adapter kernel integration", () => {
     const originalMetadata = JSON.parse(JSON.stringify(owner.metadata));
     const manager = {
       getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([
+        globalThis.mockResult.resolve([
           { name: "python3", display_name: "Python 3", language: "python" },
           { name: "ir", display_name: "R", language: "R" },
         ]),
@@ -281,10 +258,9 @@ describe("notebook adapter kernel integration", () => {
     const originalMetadata = JSON.parse(JSON.stringify(owner.metadata));
     const manager = {
       getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([{ name: "python3", display_name: "Python 3", language: "python" }]),
+        globalThis.mockResult.resolve([
+          { name: "python3", display_name: "Python 3", language: "python" },
+        ]),
       ),
       startKernel: t.mock.fn(() => {
         throw new Error("launch failed");
@@ -523,10 +499,7 @@ describe("notebook adapter kernel integration", () => {
     const execute = t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve({ status: "ok", success: true })),
+      globalThis.mockResult.value(Promise.resolve({ status: "ok", success: true })),
     );
     const manager = {
       startKernel: t.mock.fn(),
@@ -582,10 +555,9 @@ describe("notebook adapter kernel integration", () => {
     };
     const manager = {
       getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([{ name: "python3", display_name: "Python 3", language: "python" }]),
+        globalThis.mockResult.resolve([
+          { name: "python3", display_name: "Python 3", language: "python" },
+        ]),
       ),
       startKernel: t.mock.fn(),
     };
@@ -620,10 +592,7 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: 1,
@@ -701,14 +670,7 @@ describe("notebook adapter kernel integration", () => {
     };
     const context = adapterIntegration.captureAdapterKernelContext(service);
     first.paneItem.destroyed = true;
-    t.mock.method(
-      lumine.workspace,
-      "getPaneItems",
-      (
-        (value) => () =>
-          value
-      )([second.paneItem]),
-    );
+    t.mock.method(lumine.workspace, "getPaneItems", globalThis.mockResult.value([second.paneItem]));
     const kernel = fakeKernel(t, { name: "ir", display_name: "R", language: "R" });
 
     await assert.deepEqual(
@@ -945,10 +907,7 @@ describe("notebook adapter kernel integration", () => {
     let onStarted;
     const manager = {
       getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([adapter.getMetadata().kernelspec]),
+        globalThis.mockResult.resolve([adapter.getMetadata().kernelspec]),
       ),
       startKernel: t.mock.fn((...args) => {
         onStarted = args[4];
@@ -985,10 +944,7 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(
       result,
       "createResultAsync",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )({
+      globalThis.mockResult.resolve({
         status: "ok",
         success: true,
         durationMs: 1,
@@ -1011,10 +967,7 @@ describe("notebook adapter kernel integration", () => {
     let onStarted;
     const manager = {
       getAllKernelSpecs: t.mock.fn(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([adapter.getMetadata().kernelspec]),
+        globalThis.mockResult.resolve([adapter.getMetadata().kernelspec]),
       ),
       startKernel: t.mock.fn((...args) => {
         onStarted = args[4];
@@ -1049,14 +1002,7 @@ describe("notebook adapter kernel integration", () => {
     adapter.appendTargetOutput = t.mock.fn();
     const kernel = fakeKernel(t, adapter.getMetadata().kernelspec);
     store.kernelMapping.set(adapter.getPath(), kernel);
-    t.mock.method(
-      result,
-      "createResultAsync",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
-    );
+    t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
     await flushPromises();
@@ -1078,14 +1024,7 @@ describe("notebook adapter kernel integration", () => {
     adapter.appendTargetOutput = t.mock.fn();
     const kernel = fakeKernel(t, adapter.getMetadata().kernelspec);
     store.kernelMapping.set(adapter.getPath(), kernel);
-    t.mock.method(
-      result,
-      "createResultAsync",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
-    );
+    t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
     await flushPromises();
@@ -1106,14 +1045,7 @@ describe("notebook adapter kernel integration", () => {
     const kernel = fakeKernel(t, adapter.getMetadata().kernelspec);
     kernel.interrupt = t.mock.fn();
     store.kernelMapping.set(adapter.getPath(), kernel);
-    t.mock.method(
-      result,
-      "createResultAsync",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
-    );
+    t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
     await flushPromises();
@@ -1155,12 +1087,7 @@ describe("notebook adapter kernel integration", () => {
       const service = {
         getAdapterForItem: (item) =>
           [first, second].find((entry) => entry.paneItem === item)?.adapter,
-        getActiveAdapter: t.mock.fn(
-          (
-            (value) => () =>
-              value
-          )(second.adapter),
-        ),
+        getActiveAdapter: t.mock.fn(globalThis.mockResult.value(second.adapter)),
       };
       const JupyterProvider = require("../../lib/plugin-api/jupyter-provider");
       const provider = new JupyterProvider(null, { getAdapterServices: () => [service] });

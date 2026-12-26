@@ -566,14 +566,7 @@ describe("MCP uses the normal kernel output pipeline", () => {
   it("logs the same outputs and waits for both shell reply and idle", async (t) => {
     const { createKernelResultAsync } = require("../../lib/result");
     const OutputStore = require("../../lib/store/output");
-    t.mock.method(
-      lumine.workspace,
-      "open",
-      (
-        (value) => () =>
-          value
-      )(Promise.resolve(null)),
-    );
+    t.mock.method(lumine.workspace, "open", globalThis.mockResult.value(Promise.resolve(null)));
     const kernel = {
       outputStore: new OutputStore(),
       setLastOutputStore() {},

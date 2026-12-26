@@ -154,24 +154,12 @@ describe("Kernel input presentation ownership", () => {
       const prior = document.createElement("button");
       document.body.append(prior);
       const active = t.mock.getter(document, "activeElement", () => prior);
-      t.mock.method(
-        document,
-        "hasFocus",
-        (
-          (value) => () =>
-            value
-        )(focused),
-      );
+      t.mock.method(document, "hasFocus", globalThis.mockResult.value(focused));
       const InputView = require("../../lib/input-view");
       view = new InputView({ prompt: "Value?" });
       view.attach({ window: extra });
       const focus = t.mock.method(prior, "focus", () => {});
-      active.mock.mockImplementation(
-        (
-          (value) => () =>
-            value
-        )(view.miniEditor.element),
-      );
+      active.mock.mockImplementation(globalThis.mockResult.value(view.miniEditor.element));
       view.close();
       assert.equal(focus.mock.callCount(), focused ? 1 : 0);
     });

@@ -140,10 +140,7 @@ describe("notebook adapter provider edge ownership", () => {
     t.mock.method(
       lumine.workspace.getCenter(),
       "getActivePaneItem",
-      (
-        (value) => () =>
-          value
-      )(item),
+      globalThis.mockResult.value(item),
     );
     const context = integration.captureAdapterKernelContext([service]);
     assert.equal(context.adapter, adapter);

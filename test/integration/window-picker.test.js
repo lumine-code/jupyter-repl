@@ -24,10 +24,7 @@ describe("concurrent kernel pickers in editor windows", () => {
     const specs = t.mock.method(
       KernelManager.prototype,
       "getAllKernelSpecsForGrammar",
-      (
-        (value) => () =>
-          Promise.resolve(value)
-      )([spec]),
+      globalThis.mockResult.resolve([spec]),
     );
     const start = t.mock.method(KernelManager.prototype, "startKernel", () => {});
     const pickers = [];

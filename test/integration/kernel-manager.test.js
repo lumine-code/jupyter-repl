@@ -15,10 +15,7 @@ describe("KernelManager kernel selection", () => {
     t.mock.method(
       manager,
       "getAllKernelSpecsForGrammar",
-      (
-        (value) => () =>
-          value
-      )(
+      globalThis.mockResult.value(
         Promise.resolve([
           { name: "python3", display_name: "Python 3" },
           { name: "ir", display_name: "R" },
@@ -36,10 +33,7 @@ describe("KernelManager kernel selection", () => {
       t.mock.method(
         editor,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )({ line: "// " }),
+        globalThis.mockResult.resolve({ line: "// " }),
       );
       t.mock.method(editor, "lineTextForBufferRow");
       const selected = await manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
@@ -57,10 +51,7 @@ describe("KernelManager kernel selection", () => {
     try {
       lumine.config.set("jupyter-repl.autoKernelPicker", true);
       manager.getAllKernelSpecsForGrammar.mock.mockImplementation(
-        (
-          (value) => () =>
-            Promise.resolve(value)
-        )([fallback]),
+        globalThis.mockResult.resolve([fallback]),
       );
       editor.setText("#:: ir".padEnd(4096, " ") + "another name");
       t.mock.method(editor, "getCommentDelimitersForBufferPosition", () => {});
@@ -86,10 +77,7 @@ describe("KernelManager kernel selection", () => {
       t.mock.method(
         editor,
         "getCommentDelimitersForBufferPosition",
-        (
-          (value) => () =>
-            value
-        )(delimiters.promise),
+        globalThis.mockResult.value(delimiters.promise),
       );
       const pending = manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
       await Promise.resolve();
@@ -174,10 +162,7 @@ describe("KernelManager kernel selection", () => {
   it("does not open a picker when discovery completes after disposal", async () => {
     let finishDiscovery;
     manager.getAllKernelSpecsForGrammar.mock.mockImplementation(
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishDiscovery = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishDiscovery = resolve))),
     );
     const pending = manager.getKernelSpecForGrammar({ name: "Python" }, null);
     manager.dispose();
@@ -192,10 +177,7 @@ describe("KernelManager kernel selection", () => {
     t.mock.method(
       fs.promises,
       "readdir",
-      (
-        (value) => () =>
-          value
-      )(new Promise((resolve) => (finishScan = resolve))),
+      globalThis.mockResult.value(new Promise((resolve) => (finishScan = resolve))),
     );
     const first = manager.update();
     const scans = fs.promises.readdir.mock.callCount();
@@ -212,10 +194,7 @@ describe("KernelManager kernel selection", () => {
     t.mock.method(
       ZMQKernel.prototype,
       "_launchInitialGeneration",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
+      globalThis.mockResult.value(new Promise(() => {})),
     );
     const editor = await lumine.workspace.open();
     const transport = manager.startKernel(
@@ -237,10 +216,7 @@ describe("KernelManager kernel selection", () => {
     t.mock.method(
       ZMQKernel.prototype,
       "_launchInitialGeneration",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
+      globalThis.mockResult.value(new Promise(() => {})),
     );
     const first = await lumine.workspace.open();
     const second = await lumine.workspace.open();
@@ -265,10 +241,7 @@ describe("KernelManager kernel selection", () => {
     t.mock.method(
       ZMQKernel.prototype,
       "_launchInitialGeneration",
-      (
-        (value) => () =>
-          value
-      )(new Promise(() => {})),
+      globalThis.mockResult.value(new Promise(() => {})),
     );
     const first = await lumine.workspace.open();
     const second = await lumine.workspace.open();

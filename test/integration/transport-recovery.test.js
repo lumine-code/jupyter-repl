@@ -130,14 +130,7 @@ describe("the local shell request coordinator", () => {
 
   beforeEach((t) => {
     kernel = bareKernel();
-    t.mock.method(
-      lumine.notifications,
-      "addError",
-      (
-        (value) => () =>
-          value
-      )({ dismiss() {} }),
-    );
+    t.mock.method(lumine.notifications, "addError", globalThis.mockResult.value({ dismiss() {} }));
   });
 
   afterEach(() => {
@@ -748,10 +741,7 @@ describe("the local shell request coordinator", () => {
     t.mock.method(
       ZMQKernel.prototype,
       "_launchInitialGeneration",
-      (
-        (value) => () =>
-          value
-      )(launched.promise),
+      globalThis.mockResult.value(launched.promise),
     );
     t.mock.method(ZMQKernel.prototype, "_killProcessTree", async (child) => {
       if (child) killed.push(child);
