@@ -1,6 +1,6 @@
 # CI controls
 
-The candidate runtime must pass the full Jasmine suite on Linux, macOS and Windows. Native ZeroMQ checks and real kernel lifecycle checks also run on all three systems.
+The candidate runtime must pass the full Node and renderer test suites on Linux, macOS and Windows. Native ZeroMQ checks and real kernel lifecycle checks also run on all three systems.
 
 Linux additionally runs the complete original runtime and assertions from revision 48d61e99288a14df12f345d1c04525f68c8d3879. Its fixture adapter translates current editor lifecycle contracts without replacing the original implementation or relaxing its assertions. This is a negative control: its six Unicode offset regressions must still fail.
 
