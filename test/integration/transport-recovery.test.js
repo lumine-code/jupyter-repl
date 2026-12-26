@@ -260,12 +260,7 @@ describe("the local shell request coordinator", () => {
 
     assert.equal(kernel.lifecycle, "ready");
     assert.equal(kernel._recovery, null);
-    assert.ok(
-      ((items, expected) => items.some((item) => isDeepStrictEqual(item, expected)))(received, [
-        "execute_reply",
-        "shell",
-      ]),
-    );
+    assert.ok(received.some((item) => isDeepStrictEqual(item, ["execute_reply", "shell"])));
     assert.equal(
       received.some(([type]) => type === "error"),
       false,

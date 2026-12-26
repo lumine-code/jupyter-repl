@@ -626,16 +626,20 @@ describe("execution cleanup when callbacks or middleware fail", () => {
     kernel.abortInFlight("Kernel restarted");
 
     assert.ok(
-      ((items, expected) => items.some((item) => isDeepStrictEqual(item, expected)))(seen, {
-        data: "error",
-        stream: "status",
-      }),
+      seen.some((item) =>
+        isDeepStrictEqual(item, {
+          data: "error",
+          stream: "status",
+        }),
+      ),
     );
     assert.ok(
-      ((items, expected) => items.some((item) => isDeepStrictEqual(item, expected)))(seen, {
-        output_type: "status",
-        execution_state: "idle",
-      }),
+      seen.some((item) =>
+        isDeepStrictEqual(item, {
+          output_type: "status",
+          execution_state: "idle",
+        }),
+      ),
     );
     assert.equal(kernel._watchExecutionDepth, 0);
     assert.equal(kernel._inFlight.size, 0);

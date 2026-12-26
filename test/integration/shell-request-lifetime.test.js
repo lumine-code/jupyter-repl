@@ -469,12 +469,7 @@ describe("shell request lifetimes", () => {
 
       t.mock.timers.tick(10000);
 
-      assert.ok(
-        ((items, expected) => items.some((item) => isDeepStrictEqual(item, expected)))(
-          kernel.seen,
-          ["complete_reply", "shell"],
-        ),
-      );
+      assert.ok(kernel.seen.some((item) => isDeepStrictEqual(item, ["complete_reply", "shell"])));
     });
 
     it("waits out the grace period first", (t) => {

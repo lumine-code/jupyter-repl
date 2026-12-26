@@ -87,12 +87,7 @@ describe("introspection outliving its kernel", () => {
 
       kernel._clearState("Kernel shut down");
 
-      assert.ok(
-        ((items, expected) => items.some((item) => isDeepStrictEqual(item, expected)))(seen, [
-          "inspect_reply",
-          "shell",
-        ]),
-      );
+      assert.ok(seen.some((item) => isDeepStrictEqual(item, ["inspect_reply", "shell"])));
     });
 
     it("tells the caller why", () => {
