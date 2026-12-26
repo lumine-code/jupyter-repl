@@ -20,7 +20,9 @@ const { Emitter, Disposable, CompositeDisposable } = require(
 );
 const corePath = process.env.LUMINE_TEST_CORE_PATH || resourcePath;
 assert(corePath, "Set LUMINE_TEST_CORE_PATH to the Lumine core checkout.");
-const { terminateOwnedProcess } = require(path.resolve(corePath, "src/process-tree.js"));
+const { terminateOwnedProcess } = require(
+  path.resolve(corePath, "src/platform/process/process-tree.js"),
+);
 const runtime = { Emitter, Disposable, CompositeDisposable, terminateOwnedProcess };
 const esbuild = require("esbuild");
 const libRoot = path.resolve(__dirname, "../lib");
