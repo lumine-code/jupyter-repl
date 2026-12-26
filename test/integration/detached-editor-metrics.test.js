@@ -60,10 +60,7 @@ describe("Inline output measurement across editor windows", () => {
     bubble._contentDirty = true;
     bubble._lastDetachedMeasure = Date.now();
     bubble.invalidateDecorationDimensions();
-    assert.deepEqual(
-      invalidate.mock.calls.map((call) => call.arguments),
-      [[bubble.decoration]],
-    );
+    assert.deepEqual(globalThis.callArgs(invalidate), [[bubble.decoration]]);
   });
 
   it("moves hidden results in the row index before refreshing their displayed alignment", async (t) => {

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -86,7 +85,7 @@ describe("Kernel bindings for saved placeholder-shaped paths", () => {
       return handle;
     });
     const kernel = bind(editor);
-    assert.ok(watch.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [file])));
+    globalThis.assertCalledWith(watch, file);
     if (!handle) return;
     await handle.ready;
     fs.unlinkSync(file);

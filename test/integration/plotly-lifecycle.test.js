@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const etch = require("@lumine-code/etch");
 const {
   PlotlyTransform,
@@ -168,7 +167,7 @@ describe("Plotly output lifecycle", () => {
     await window.conditionPromise(() => plotly.newPlot.mock.callCount() === 1);
     const anchor = component.refs.plot;
     component.destroy();
-    assert.ok(plotly.purge.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [anchor])));
+    globalThis.assertCalledWith(plotly.purge, anchor);
     finishPlot();
     await component.plotPromise;
 
@@ -188,17 +187,9 @@ describe("Plotly output lifecycle", () => {
     );
     await component.downloadImage(component.refs.plot);
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        notification.mock.calls,
-        [
-          "Failed to download plot",
-          {
-            detail: "cannot export canvas",
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(notification, "Failed to download plot", {
+      detail: "cannot export canvas",
+    });
   });
 
   it("does not retain or draw a runtime imported after its view closes", async () => {

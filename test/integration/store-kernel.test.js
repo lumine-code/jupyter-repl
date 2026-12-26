@@ -67,7 +67,7 @@ describe("store kernel tracking", () => {
     store._emitKernelsChanged();
     store.updateActivePaneItem(editor);
 
-    assert.ok(calls === 0);
+    assert.equal(calls, 0);
     subscription.dispose();
   });
 
@@ -222,10 +222,7 @@ describe("store kernel tracking", () => {
     const committed = store.prepareNotebookKernel(next, filePath);
     assert.equal(store.commitNotebookKernel(committed), true);
     assert.ok(store.runningKernels.includes(next));
-    assert.deepEqual(
-      added.mock.calls.map((call) => call.arguments),
-      [[next]],
-    );
+    assert.deepEqual(globalThis.callArgs(added), [[next]]);
     assert.equal(changed.mock.callCount(), 1);
 
     for (const subscription of subscriptions) subscription.dispose();

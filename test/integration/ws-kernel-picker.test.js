@@ -51,10 +51,7 @@ describe("ws-kernel-picker modal flow", () => {
     assert.equal(save.mock.callCount(), 0);
     form.getFieldEditor("baseUrl").setText("http://localhost:8888");
     form.confirm();
-    assert.deepEqual(
-      save.mock.calls.map((call) => call.arguments),
-      [["local", "http://localhost:8888"]],
-    );
+    assert.deepEqual(globalThis.callArgs(save), [["local", "http://localhost:8888"]]);
     assert.equal(picker.gatewayListHost.isVisible(), true);
     assert.equal(picker.gatewayList.getSelectedItem().name, "local");
     assert.equal(picker.fetchSpecs.mock.callCount(), 0);
@@ -89,10 +86,7 @@ describe("ws-kernel-picker modal flow", () => {
 
       const result = await list.confirmSelection();
 
-      assert.deepEqual(
-        chosen.mock.calls.map((call) => call.arguments),
-        [[item]],
-      );
+      assert.deepEqual(globalThis.callArgs(chosen), [[item]]);
       assert.equal(result.action.disposition, "complete");
       assert.equal(host.isVisible(), false);
     });

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const WSKernel = require("../../lib/ws-kernel");
 const { ServerConnection } = require("@jupyterlab/services");
 
@@ -159,31 +158,23 @@ describe("WebSocket kernel restart", () => {
     assert.equal(transport.restart(), first);
     await flushMicrotasks();
     assert.equal(transport.lifecycle, "restarting");
-    assert.ok(transport.executionCount === 0);
+    assert.equal(transport.executionCount, 0);
     assert.equal(transport.lastExecutionTime, "No execution");
     assert.equal(gateway.restart.mock.callCount(), 1);
-    assert.deepEqual(
-      gateway.manager.connectTo.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(gateway.manager.connectTo), [
       [
-        [
-          {
-            model: gateway.model,
-            kernelConnectionOptions: { handleComms: true },
-          },
-        ],
+        {
+          model: gateway.model,
+          kernelConnectionOptions: { handleComms: true },
+        },
       ],
-    );
+    ]);
     const replacement = transport.session;
     assert.equal(replacement.id, session.id);
     assert.equal(replacement.kernel.id, remote.id);
     assert.notEqual(replacement.kernel.clientId, remote.clientId);
     assert.equal(session.dispose.mock.callCount(), 1);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        replacement.kernel.sendShellMessage.mock.calls,
-        [probes[0].message, true],
-      ),
-    );
+    globalThis.assertCalledWith(replacement.kernel.sendShellMessage, probes[0].message, true);
     assert.equal(probes[0].message.header.msg_type, "kernel_info_request");
     assert.equal(probes[0].message.header.session, replacement.kernel.clientId);
 
@@ -235,7 +226,7 @@ describe("WebSocket kernel restart", () => {
     remote.setStatus("autorestarting");
     remote.setConnectionStatus("connecting");
     await flushMicrotasks();
-    assert.ok(probes.length === 0);
+    assert.equal(probes.length, 0);
     assert.equal(future.dispose.mock.callCount(), 1);
     assert.deepEqual(resultsWhenReset, [
       ["ExecutionOutcomeUnknown", "ExecutionOutcomeUnknown", undefined, "KernelUnresponsive"],
@@ -411,17 +402,14 @@ describe("WebSocket kernel restart", () => {
     assert.equal(await restarted, false);
     assert.equal(request.signal.aborted, true);
     assert.equal(transport.lifecycle, "dead");
-    assert.deepEqual(
-      lost.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(lost), [
       [
-        [
-          "The kernel did not become ready after restarting.",
-          {
-            detach: true,
-          },
-        ],
+        "The kernel did not become ready after restarting.",
+        {
+          detach: true,
+        },
       ],
-    );
+    ]);
     assert.equal(session.dispose.mock.callCount(), 1);
     assert.equal(gateway.manager.dispose.mock.callCount(), 1);
     assert.equal(await transport.restart(), false);
@@ -463,10 +451,9 @@ describe("WebSocket kernel restart", () => {
       response({ ...gateway.model, kernel: { ...gateway.model.kernel, id: "other-kernel" } }),
     );
     assert.equal(await transport.restart(), false);
-    assert.deepEqual(
-      lost.mock.calls.map((call) => call.arguments),
-      [["The session's kernel changed", { detach: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(lost), [
+      ["The session's kernel changed", { detach: true }],
+    ]);
     assert.equal(gateway.manager.connectTo.mock.callCount(), 0);
     assert.equal(session.dispose.mock.callCount(), 1);
   });
@@ -480,10 +467,9 @@ describe("WebSocket kernel restart", () => {
     replacement.kernel = {};
     replacement.kernelChanged.emit(replacement, {});
     assert.equal(await restarted, false);
-    assert.deepEqual(
-      lost.mock.calls.map((call) => call.arguments),
-      [["The session's kernel changed", { detach: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(lost), [
+      ["The session's kernel changed", { detach: true }],
+    ]);
     assert.equal(probes[0].dispose.mock.callCount(), 1);
     assert.equal(replacement.dispose.mock.callCount(), 1);
   });

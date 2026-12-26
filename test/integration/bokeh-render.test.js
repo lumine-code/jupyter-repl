@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("isolated Bokeh and Panel output", () => {
   let etch, Emitter, Session, renderDisplay, MEDIA_RENDERERS, captureExecution;
   let BokehView, BOKEH_LOAD, BOKEH_EXEC, PANEL_LOAD, PANEL_EXEC;
@@ -211,19 +210,9 @@ describe("isolated Bokeh and Panel output", () => {
       target: "bokeh",
       data: { ready: true },
     });
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        channel.open.mock.calls,
-        [{ ready: true }, undefined, undefined, undefined],
-      ),
-    );
+    globalThis.assertCalledWith(channel.open, { ready: true }, undefined, undefined, undefined);
     component.receive({ type: "plot-comm", operation: "send", id: "c", data: { patch: 1 } });
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        channel.send.mock.calls,
-        [{ patch: 1 }, undefined, undefined, undefined],
-      ),
-    );
+    globalThis.assertCalledWith(channel.send, { patch: 1 }, undefined, undefined, undefined);
     component.receive({ type: "plot-comm", operation: "send", id: "other", data: { patch: 2 } });
     assert.equal(channel.send.mock.callCount(), 1);
     component.disposeComms();
@@ -299,7 +288,7 @@ describe("isolated Bokeh and Panel output", () => {
     const vnode = renderDisplay(output);
     component = new BokehView(vnode.props);
 
-    assert.ok(vnode.props.kernelGeneration === 0);
+    assert.equal(vnode.props.kernelGeneration, 0);
     assert.ok(component.error.includes("kernel session changed"));
     component.receive({ type: "plot-comm", operation: "open", id: "c", target: "bokeh" });
     assert.equal(transport.createComm.mock.callCount(), 0);
@@ -355,12 +344,12 @@ describe("isolated Bokeh and Panel output", () => {
     });
   }
 
-  it("executes notebook HTML only inside an opaque-origin frame", async () => {
+  it("executes notebook HTML only inside an opaque-origin frame", () => {
     component = new BokehView({ bundle: { "text/html": "<div>safe</div>" } });
     etch.updateSync(component);
     const iframe = component.element.querySelector("iframe");
     assert.equal(iframe.getAttribute("sandbox"), "allow-scripts");
-    assert.ok(component.element.querySelectorAll("script").length === 0);
+    assert.equal(component.element.querySelectorAll("script").length, 0);
     assert.ok(iframe.src.includes("isolated-frame.html"));
   });
 });

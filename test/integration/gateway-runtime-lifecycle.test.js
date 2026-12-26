@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("gateway native runtime ownership", () => {
   let runtime, picker;
   const deferred = () => {
@@ -71,9 +70,7 @@ describe("gateway native runtime ownership", () => {
     pending.resolve(gateway);
     await Promise.all([earlier, later]);
     assert.equal(picker.loadSessions.mock.callCount(), 1);
-    assert.ok(
-      picker.loadSessions.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [current])),
-    );
+    globalThis.assertCalledWith(picker.loadSessions, current);
     assert.equal(original.gatewayOptions.wsFactory, undefined);
   });
   it("keeps the flow available for retry when a runtime import fails", async (t) => {
@@ -93,8 +90,6 @@ describe("gateway native runtime ownership", () => {
     assert.ok(notification.mock.callCount() > 0);
     assert.equal(picker._isCurrentFlow(flow), true);
     await picker.finishAuth(flow);
-    assert.ok(
-      picker.loadSessions.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [flow])),
-    );
+    globalThis.assertCalledWith(picker.loadSessions, flow);
   });
 });

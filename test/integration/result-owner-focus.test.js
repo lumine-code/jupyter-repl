@@ -158,17 +158,14 @@ describe("Result owner cleanup focus", () => {
       () => notify.mock.callCount() > 0,
       "rejected output open reported",
     );
-    assert.deepEqual(
-      notify.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(notify), [
       [
-        [
-          "Failed to open result in editor",
-          {
-            detail: "Cannot create output editor",
-          },
-        ],
+        "Failed to open result in editor",
+        {
+          detail: "Cannot create output editor",
+        },
       ],
-    );
+    ]);
   });
 
   it("opens the clicked image in its split without replacing the other split's preview", async (t) => {

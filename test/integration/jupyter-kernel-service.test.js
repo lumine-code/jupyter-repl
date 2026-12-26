@@ -329,7 +329,7 @@ describe("Jupyter session execution requests", () => {
       emit(STREAM);
       emit({ data: "ok", stream: "status" });
 
-      assert.ok(settled.outputs.length === 0);
+      assert.equal(settled.outputs.length, 0);
       assert.equal((await answer).status, "timeout");
     });
   });

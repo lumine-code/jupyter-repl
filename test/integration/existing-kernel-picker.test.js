@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 let ExistingKernelPicker = require("../../lib/existing-kernel-picker");
 let adapterIntegration = require("../../lib/adapter-integration");
 let store = require("../../lib/store");
@@ -61,11 +60,10 @@ describe("existing kernel picker", () => {
     picker.toggle(context);
     picker.selectKernel(store.runningKernels[1]);
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        adapterIntegration.bindAdapterKernel.mock.calls,
-        [context, store.runningKernels[1]],
-      ),
+    globalThis.assertCalledWith(
+      adapterIntegration.bindAdapterKernel,
+      context,
+      store.runningKernels[1],
     );
   });
 

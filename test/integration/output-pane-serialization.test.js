@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const path = require("path");
 const manifest = require("../../package.json");
 let main = require("../../lib/main");
@@ -92,16 +91,10 @@ describe("restoring the Output Area pane", () => {
     const close = t.mock.method(pane, "destroyItem");
     assert.equal(main.deserializeOutputPane(), item);
     assert.equal(main.getOutputPane(), item);
-    assert.deepEqual(
-      lookup.mock.calls.map((call) => call.arguments),
-      [[item.getURI()]],
-    );
+    assert.deepEqual(globalThis.callArgs(lookup), [[item.getURI()]]);
     const all = t.mock.method(workspace, "getPaneItemsForURI");
     main.deactivate();
-    assert.deepEqual(
-      all.mock.calls.map((call) => call.arguments),
-      [[item.getURI()]],
-    );
+    assert.deepEqual(globalThis.callArgs(all), [[item.getURI()]]);
     assert.equal(scan.mock.callCount(), 0);
     assert.equal(close.mock.callCount(), 0);
     assert.equal(item.isDestroyed(), true);
@@ -116,10 +109,7 @@ describe("restoring the Output Area pane", () => {
     const replacement = t.mock.fn();
     item.onDidDestroy(() => replacement(main.getOutputPane()));
     main.deactivate();
-    assert.deepEqual(
-      replacement.mock.calls.map((call) => call.arguments),
-      [[undefined]],
-    );
+    assert.deepEqual(globalThis.callArgs(replacement), [[undefined]]);
     assert.equal(open(item.getURI()), undefined);
     assert.equal(item.isDestroyed(), true);
   });
@@ -146,14 +136,11 @@ describe("restoring the Output Area pane", () => {
       });
       session.kernel = null;
       events.emit("changed");
-      assert.deepEqual(
-        hide.mock.calls.map((call) => call.arguments),
-        [[item]],
-      );
-      assert.ok(old.outputStore.emitter.listenerCountForEventName("did-update") === 0);
+      assert.deepEqual(globalThis.callArgs(hide), [[item]]);
+      assert.equal(old.outputStore.emitter.listenerCountForEventName("did-update"), 0);
       assert.equal(next.outputStore.emitter.listenerCountForEventName("did-update"), 1);
       item.destroy();
-      assert.ok(next.outputStore.emitter.listenerCountForEventName("did-update") === 0);
+      assert.equal(next.outputStore.emitter.listenerCountForEventName("did-update"), 0);
     } finally {
       item.destroy();
       events.dispose();
@@ -223,17 +210,9 @@ describe("restoring the Output Area pane", () => {
       );
       await Promise.resolve();
 
-      assert.ok(
-        globalOutputStore.setLastCode.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["value()"]),
-        ),
-      );
+      globalThis.assertCalledWith(globalOutputStore.setLastCode, "value()");
       assert.equal(globalOutputStore.startNewRun.mock.callCount(), 1);
-      assert.ok(
-        kernel.setLastOutputStore.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, [globalOutputStore]),
-        ),
-      );
+      globalThis.assertCalledWith(kernel.setLastOutputStore, globalOutputStore);
       assert.ok(kernel.execute.mock.callCount() > 0);
     } finally {
       restored?.destroy();

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const childProcess = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
@@ -203,15 +202,9 @@ describe("local connection generation resource ownership", () => {
       kernel._destroyed = true;
       await owner.destroy(true, Promise.resolve(), true);
 
-      assert.ok(
-        old.close.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [true, true])),
-      );
+      globalThis.assertCalledWith(old.close, true, true);
       assert.ok(events.indexOf("retired:force-close") < events.indexOf("kill:100"));
-      assert.ok(
-        kernel._killProcessTree.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, [process]),
-        ),
-      );
+      globalThis.assertCalledWith(kernel._killProcessTree, process);
       nativeClose.resolve();
       await closing;
     });
@@ -235,7 +228,7 @@ describe("local connection generation resource ownership", () => {
     assert.equal(kernel._killProcessTree.mock.callCount(), 0);
     const unloading = owner.destroy(true, Promise.resolve(), true);
 
-    assert.ok(old.close.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [true, true])));
+    globalThis.assertCalledWith(old.close, true, true);
     assert.ok(events.indexOf("retired:force-close") < events.indexOf("kill:100"));
     assert.equal(kernel._killProcessTree.mock.callCount(), 1);
     processDeath.resolve();
@@ -270,7 +263,7 @@ describe("local connection generation resource ownership", () => {
       facade.destroy();
       const ordinary = owner.teardownPromise;
       const unload = unloadCallbacks.at(-1);
-      assert.ok(removed.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [facade])));
+      globalThis.assertCalledWith(removed, facade);
       assert.deepEqual(store.runningKernels, []);
       assert.equal(typeof unload, "function");
       assert.equal(unloadHooks.has(unload), true);
@@ -278,9 +271,7 @@ describe("local connection generation resource ownership", () => {
 
       unload();
 
-      assert.ok(
-        old.close.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [true, true])),
-      );
+      globalThis.assertCalledWith(old.close, true, true);
       assert.ok(events.indexOf("retired:force-close") < events.indexOf("kill:100"));
       assert.equal(kernel._killProcessTree.mock.callCount(), 1);
       processDeath.resolve();
@@ -368,10 +359,7 @@ describe("local connection generation resource ownership", () => {
 
     const restarting = kernel.restart();
     assert.equal(kernel.lifecycle, "restarting");
-    assert.deepEqual(
-      kernel._clearState.mock.calls.map((call) => call.arguments),
-      [["Kernel restarted", false, true]],
-    );
+    assert.deepEqual(globalThis.callArgs(kernel._clearState), [["Kernel restarted", false, true]]);
     assert.equal(kernel.restart(), restarting);
     await startupEntered.promise;
     assert.equal(kernel.lifecycle, "restarting");
@@ -495,7 +483,7 @@ describe("local connection generation resource ownership", () => {
           kernel._destroyed = true;
           await owner.destroy(false, Promise.resolve(), true);
           assert.ok(removedFiles.includes("unverified.json"));
-          assert.ok(owner.retiringProcesses.size === 0);
+          assert.equal(owner.retiringProcesses.size, 0);
           assert.equal(sweep.mock.callCount(), 1);
           assert.equal(sweep.mock.calls.at(0).arguments[0], "taskkill");
         } finally {

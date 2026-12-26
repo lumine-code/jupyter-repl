@@ -44,7 +44,7 @@ describe("store resource ownership", () => {
     store._externalKernel = {};
     store._externalKernelContext = { paneItem: {} };
     store.dispose();
-    assert.ok(store.startingKernels.size === 0);
+    assert.equal(store.startingKernels.size, 0);
     assert.equal(store._externalKernel, null);
     assert.equal(store._externalKernelContext, null);
     assert.equal(store.activePaneItem, null);

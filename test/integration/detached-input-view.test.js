@@ -65,10 +65,7 @@ describe("Kernel input presentation ownership", () => {
     assert.equal(cancelled.mock.callCount(), 0);
     lumine.commands.dispatch(editor.getElement(), "core:confirm");
     view.confirm();
-    assert.deepEqual(
-      confirmed.mock.calls.map((call) => call.arguments),
-      [["kernel secret"]],
-    );
+    assert.deepEqual(globalThis.callArgs(confirmed), [["kernel secret"]]);
     assert.equal(lumine.textEditors.getEditors().length, baseline);
   });
 
@@ -84,10 +81,7 @@ describe("Kernel input presentation ownership", () => {
     await Promise.resolve();
     assert.equal(cancelled.mock.callCount(), 0);
     submit.click();
-    assert.deepEqual(
-      confirmed.mock.calls.map((call) => call.arguments),
-      [["answer"]],
-    );
+    assert.deepEqual(globalThis.callArgs(confirmed), [["answer"]]);
   });
 
   it("cancels an optional request when focus leaves its action button", async (t) => {

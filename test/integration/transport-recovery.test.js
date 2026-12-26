@@ -674,7 +674,7 @@ describe("the local shell request coordinator", () => {
 
     assert.equal(active.find((result) => result.ename)?.ename, "ExecutionOutcomeUnknown");
     assert.equal(queued.find((result) => result.ename)?.ename, "ExecutionCancelled");
-    assert.ok(facade._inFlight.size === 0);
+    assert.equal(facade._inFlight.size, 0);
   });
 
   it("returns an unknown execution outcome through the public promise API", async () => {
@@ -703,8 +703,8 @@ describe("the local shell request coordinator", () => {
 
     await facade.restart();
 
-    assert.ok(facade._watchExecutionDepth === 0);
-    assert.ok(facade._inFlight.size === 0);
+    assert.equal(facade._watchExecutionDepth, 0);
+    assert.equal(facade._inFlight.size, 0);
   });
 
   it("blocks execution reentered from public destroy settlements", () => {

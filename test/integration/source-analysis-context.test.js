@@ -76,10 +76,7 @@ describe("source analysis keeps the execution's kernel context", () => {
   it("captures the selection's kernel before waiting for cell descriptors", async () => {
     const pending = pendingCells();
     const run = source.selectionBlocks(editor, () => pending.cells);
-    assert.deepEqual(
-      resolveKernel.mock.calls.map((call) => call.arguments),
-      [[editor]],
-    );
+    assert.deepEqual(globalThis.callArgs(resolveKernel), [[editor]]);
     await pending.started;
     resolveKernel.mock.mockImplementation(
       (
@@ -100,10 +97,7 @@ describe("source analysis keeps the execution's kernel context", () => {
   it("uses one captured kernel across an inline scan after cell synchronization", async () => {
     const pending = pendingCells();
     const run = source.inlineBlocks(editor, 0, editor.getLastBufferRow(), () => pending.cells);
-    assert.deepEqual(
-      resolveKernel.mock.calls.map((call) => call.arguments),
-      [[editor]],
-    );
+    assert.deepEqual(globalThis.callArgs(resolveKernel), [[editor]]);
     await pending.started;
     resolveKernel.mock.mockImplementation(
       (

@@ -33,11 +33,11 @@ describe("Pending result marker ownership", () => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
     reserve();
-    assert.ok(markers.markers.size === 0);
+    assert.equal(markers.markers.size, 0);
     await lumine.packages.deactivatePackage("jupyter-repl");
     t.mock.timers.tick(20);
     assert.equal(editor.isDestroyed(), false);
-    assert.ok(markers.markers.size === 0);
+    assert.equal(markers.markers.size, 0);
     assert.equal(store.markersMapping.has(editor.id), false);
   });
   it("keeps a live reservation and allows a normal clear followed by another result", (t) => {
@@ -47,7 +47,7 @@ describe("Pending result marker ownership", () => {
     t.mock.timers.tick(20);
     assert.equal(markers.markers.size, 1);
     markers.clear();
-    assert.ok(markers.markers.size === 0);
+    assert.equal(markers.markers.size, 0);
     reserve();
     t.mock.timers.tick(20);
     assert.equal(markers.markers.size, 1);

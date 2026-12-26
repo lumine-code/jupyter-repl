@@ -371,7 +371,7 @@ describe("local recovery controller boundaries", () => {
     assert.equal(intervals.has(secondTimer), true);
     now += ZMQKernel.ACK_PROBE_AFTER_MS + ZMQKernel.ACK_POLL_INTERVAL_MS;
     oldTick();
-    assert.ok(kernel.probeSockets.length === 0);
+    assert.equal(kernel.probeSockets.length, 0);
     intervals.get(secondTimer)();
 
     assert.equal(second.lifecycle, "recovering");
@@ -392,7 +392,7 @@ describe("local recovery controller boundaries", () => {
     const currentTick = intervals.get(kernel._ackWatchdog);
     now += ZMQKernel.ACK_PROBE_AFTER_MS + ZMQKernel.ACK_POLL_INTERVAL_MS;
     oldTick();
-    assert.ok(kernel.probeSockets.length === 0);
+    assert.equal(kernel.probeSockets.length, 0);
     currentTick();
 
     assert.equal(kernel.probeSockets.length, 1);
@@ -473,10 +473,10 @@ describe("local recovery controller boundaries", () => {
     kernel.onIOMessage(status("console", "busy", "execute_request", "foreign-client"));
     advance(ZMQKernel.RECOVERY_TIMEOUT_MS * 3);
     assert.equal(kernel.lifecycle, "ready");
-    assert.ok(kernel.probeSockets.length === 0);
+    assert.equal(kernel.probeSockets.length, 0);
     kernel.onIOMessage(status("console", "idle", "execute_request", "foreign-client"));
     advance(ZMQKernel.ACK_PROBE_AFTER_MS - 1);
-    assert.ok(kernel.probeSockets.length === 0);
+    assert.equal(kernel.probeSockets.length, 0);
     advance(ZMQKernel.ACK_POLL_INTERVAL_MS + 1);
 
     assert.equal(kernel.lifecycle, "recovering");
@@ -492,7 +492,7 @@ describe("local recovery controller boundaries", () => {
 
     assert.equal(kernel.lifecycle, "ready");
     assert.equal(kernel.executionState, "busy");
-    assert.ok(kernel.probeSockets.length === 0);
+    assert.equal(kernel.probeSockets.length, 0);
     assert.equal(
       received.some((message) => message.content?.ename),
       false,
@@ -533,7 +533,7 @@ describe("local recovery controller boundaries", () => {
       await settle();
       subscription.dispose();
 
-      assert.ok(kernel.probeSockets.length === 0);
+      assert.equal(kernel.probeSockets.length, 0);
       assert.equal(kernel._recovery, null);
       assert.equal(kernel.lifecycle, action === "destroy" ? "dead" : "shutting-down");
       assert.notEqual(kernel.executionState, "recovering");

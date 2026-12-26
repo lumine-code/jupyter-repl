@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { Disposable, Emitter } = require("lumine");
 
 describe("notebook adapter ownership across lifecycle callbacks", () => {
@@ -223,7 +222,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     assert.equal(document.owner.isDestroyed(), true);
     assert.equal(store.kernelMapping.has(document.adapter.getPath()), false);
     assert.equal(
-      publish.mock.calls.map((call) => call.arguments).some(([value]) => value === kernel),
+      globalThis.callArgs(publish).some(([value]) => value === kernel),
       false,
     );
     assert.equal(kernel.shutdownAndDestroy.mock.callCount(), 1);
@@ -270,11 +269,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     assert.equal(outcomeB.status, "ok");
     assert.equal(first.adapter.appendTargetOutput.mock.callCount(), 0);
     assert.equal(first.adapter.finishTargetExecution.mock.callCount(), 0);
-    assert.ok(
-      second.adapter.appendTargetOutput.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [targetB, output]),
-      ),
-    );
+    globalThis.assertCalledWith(second.adapter.appendTargetOutput, targetB, output);
     assert.equal(second.adapter.finishTargetExecution.mock.callCount(), 1);
     assert.equal(store.kernelMapping.get(second.adapter.getPath()), kernel);
     assert.equal(kernel.shutdownAndDestroy.mock.callCount(), 0);
@@ -413,10 +408,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
 
     assert.equal(oldOutcome.status, "cancelled");
     assert.equal(newOutcome.status, "ok");
-    assert.deepEqual(
-      document.adapter.appendTargetOutput.mock.calls.map((call) => call.arguments),
-      [[target, output]],
-    );
+    assert.deepEqual(globalThis.callArgs(document.adapter.appendTargetOutput), [[target, output]]);
     assert.equal(document.adapter.finishTargetExecution.mock.callCount(), 1);
     pending[0].resolve({ status: "ok", success: true, durationMs: 1 });
   });
@@ -482,17 +474,14 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
       true,
     );
 
-    assert.deepEqual(
-      document.adapter.skipTargetExecution.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(document.adapter.skipTargetExecution), [
       [
-        [
-          targets[0],
-          {
-            reason: "not-executable",
-          },
-        ],
+        targets[0],
+        {
+          reason: "not-executable",
+        },
       ],
-    );
+    ]);
     assert.equal(document.adapter.finishTargetExecution.mock.callCount(), 0);
     assert.equal(document.adapter.focusTarget.mock.callCount(), 0);
     assert.equal(result.createResultAsync.mock.callCount(), 0);
@@ -527,10 +516,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     options.onResult(output);
     const outcome = await execution;
 
-    assert.deepEqual(
-      document.adapter.appendTargetOutput.mock.calls.map((call) => call.arguments),
-      [[target, output]],
-    );
+    assert.deepEqual(globalThis.callArgs(document.adapter.appendTargetOutput), [[target, output]]);
     assert.equal(observer.mock.callCount(), 0);
     assert.equal(document.adapter.finishTargetExecution.mock.callCount(), 0);
     assert.equal(outcome.status, "cancelled");

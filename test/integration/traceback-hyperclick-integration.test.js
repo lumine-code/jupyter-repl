@@ -200,7 +200,7 @@ describe("traceback navigation through the published hyperclick provider", () =>
       assert.equal(options.pane, lumine.workspace.resolveCommandContext(span).documentPane);
       assert.equal(options.searchAllPanes, "window");
       assert.equal(options.initialLine, 3);
-      assert.ok(options.initialColumn === 0);
+      assert.equal(options.initialColumn, 0);
     });
   }
 

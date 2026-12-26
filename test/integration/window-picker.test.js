@@ -55,7 +55,7 @@ describe("concurrent kernel pickers in editor windows", () => {
       await picker.selectList.confirmSelection();
     }
     assert.deepEqual(
-      start.mock.calls.map((call) => call.arguments).map((args) => args[2]),
+      globalThis.callArgs(start).map((args) => args[2]),
       [first, second],
     );
   });

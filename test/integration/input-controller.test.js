@@ -66,10 +66,7 @@ describe("UI ownership of kernel input", () => {
     views[0].miniEditor.setText("answer");
     views[0].confirm();
     views[0].confirm();
-    assert.deepEqual(
-      input.reply.mock.calls.map((call) => call.arguments),
-      [["answer"]],
-    );
+    assert.deepEqual(globalThis.callArgs(input.reply), [["answer"]]);
     assert.equal(views[0].closed, true);
     closed.dispose();
   });

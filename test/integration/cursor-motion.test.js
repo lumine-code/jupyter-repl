@@ -26,7 +26,7 @@ describe("execution cursor scrolling", () => {
     moveDown(editor, 0);
     assert.deepEqual(editor.getCursorBufferPosition().toArray(), [2, 0]);
     assert.deepEqual(
-      scroll.mock.calls.map((call) => call.arguments).map(([event]) => event.options.mode),
+      globalThis.callArgs(scroll).map(([event]) => event.options.mode),
       [[25, 75]],
     );
   });
@@ -42,7 +42,7 @@ describe("execution cursor scrolling", () => {
     lumine.config.set("jupyter-repl.scrollOnMoveDown", "center");
     moveDown(editor, 0);
     assert.deepEqual(
-      scroll.mock.calls.map((call) => call.arguments).map(([event]) => event.options.mode),
+      globalThis.callArgs(scroll).map(([event]) => event.options.mode),
       [[50, 50]],
     );
   });
@@ -53,7 +53,7 @@ describe("execution cursor scrolling", () => {
     assert.equal(editor.getText(), "first\n\nnext\nlast\n");
     assert.deepEqual(editor.getCursorBufferPosition().toArray(), [4, 0]);
     assert.deepEqual(
-      scroll.mock.calls.map((call) => call.arguments).map(([event]) => event.options.mode),
+      globalThis.callArgs(scroll).map(([event]) => event.options.mode),
       [[25, 75]],
     );
   });

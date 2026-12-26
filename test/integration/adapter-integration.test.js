@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { Disposable, Emitter } = require("lumine");
 let adapterIntegration;
 let result;
@@ -383,7 +382,7 @@ describe("notebook adapter kernel integration", () => {
       assert.equal(session.generation, 1);
       assert.equal(kernel.restart.mock.callCount(), 1);
       assert.equal(submit.mock.callCount(), 1);
-      assert.ok(submit.mock.calls.at(-1).arguments[1].expectedGeneration === 0);
+      assert.equal(submit.mock.calls.at(-1).arguments[1].expectedGeneration, 0);
       assert.equal(adapter.finishTargetExecution.mock.calls.at(-1).arguments[1].status, status);
       assert.equal(outcome.status, status === "ok" ? "cancelled" : "unknown");
       resets.dispose();
@@ -423,33 +422,13 @@ describe("notebook adapter kernel integration", () => {
       observe,
     );
     assert.equal(completed.success, true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        adapter.beginTargetExecution.mock.calls,
-        [
-          target,
-          {
-            kernel: kernel.getPluginWrapper(),
-          },
-        ],
-      ),
-    );
-    assert.ok(
-      adapter.clearTargetOutputs.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [target]),
-      ),
-    );
-    assert.ok(
-      adapter.setTargetExecutionCount.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [target, 19]),
-      ),
-    );
-    assert.ok(
-      adapter.appendTargetOutput.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [target, output]),
-      ),
-    );
-    assert.ok(observe.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [output])));
+    globalThis.assertCalledWith(adapter.beginTargetExecution, target, {
+      kernel: kernel.getPluginWrapper(),
+    });
+    globalThis.assertCalledWith(adapter.clearTargetOutputs, target);
+    globalThis.assertCalledWith(adapter.setTargetExecutionCount, target, 19);
+    globalThis.assertCalledWith(adapter.appendTargetOutput, target, output);
+    globalThis.assertCalledWith(observe, output);
     assert.ok(adapter.finishTargetExecution.mock.callCount() > 0);
     assert.equal(result.createResultAsync.mock.calls.at(-1).arguments[1].inline, false);
   });
@@ -476,12 +455,7 @@ describe("notebook adapter kernel integration", () => {
       kernel,
     );
     assert.equal(accepted, true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        metadata.mock.calls,
-        [kernel.kernelSpec, null],
-      ),
-    );
+    globalThis.assertCalledWith(metadata, kernel.kernelSpec, null);
     assert.equal(owner.metadata.kernelspec.name, "existing");
     assert.equal(adapterIntegration.getKernelForAdapter(adapter), kernel);
     assert.deepEqual(store.runningKernels, [kernel]);
@@ -1025,11 +999,7 @@ describe("notebook adapter kernel integration", () => {
     await flushPromises();
 
     assert.equal(adapter.getNextRunTarget.mock.calls.at(-1).arguments[0].id, "cell-1");
-    assert.ok(
-      adapter.focusTarget.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [nextTarget]),
-      ),
-    );
+    globalThis.assertCalledWith(adapter.focusTarget, nextTarget);
   });
 
   it("does not execute or write back to a cell deleted while its kernel starts", async (t) => {
@@ -1344,7 +1314,7 @@ describe("notebook adapter kernel integration", () => {
     assert.equal(store.kernelMapping.get(path), kernel);
     assert.equal(store.runningKernels.includes(kernel), false);
 
-    const publications = setExternal.mock.calls.map((call) => call.arguments);
+    const publications = globalThis.callArgs(setExternal);
     assert.equal(publications.length, 2);
     for (const [candidate, context] of publications) {
       assert.equal(candidate, kernel);

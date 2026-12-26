@@ -150,7 +150,7 @@ describe("runtime source request lifetime", () => {
     assert.equal(await queryRuntimeSource(source, "target"), null);
     source.language = "python";
     assert.equal(await queryRuntimeSource(source, "target()"), null);
-    assert.ok(source.requests.length === 0);
+    assert.equal(source.requests.length, 0);
   });
 
   it("keeps only one owned request and does not share another caller's lifetime", async () => {
@@ -183,8 +183,8 @@ describe("runtime source request lifetime", () => {
     controller.abort();
     assert.equal(await result, null);
     answer(source.requests[0]);
-    assert.ok(source.events.getTotalListenerCount() === 0);
-    assert.ok(source.lifecycle.getTotalListenerCount() === 0);
+    assert.equal(source.events.getTotalListenerCount(), 0);
+    assert.equal(source.lifecycle.getTotalListenerCount(), 0);
   });
 
   it("rejects changed editor lifetimes and reused post-restart counts", async () => {

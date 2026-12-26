@@ -96,7 +96,7 @@ describe("introspection over a websocket", () => {
     assert.equal(seen[0][0].content.status, "error");
   });
 
-  it("settles an execution against a culled session instead of throwing", async () => {
+  it("settles an execution against a culled session instead of throwing", () => {
     // The bare dereference used to throw inside createResultAsync's Promise
     // executor: an unhandled rejection, and a bubble spinning forever.
     const kernel = bareKernel(null);

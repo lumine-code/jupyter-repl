@@ -150,10 +150,7 @@ describe("Run autocomplete cancellation boundary", () => {
     try {
       const pending = main.run(false, { target: editor.element });
       assert.equal(calls[0], "cancel");
-      assert.deepEqual(
-        cancel.mock.calls.map((call) => call.arguments),
-        [[editor]],
-      );
+      assert.deepEqual(globalThis.callArgs(cancel), [[editor]]);
       for (let pass = 0; pass < 10 && !finishPreparation; pass++) await Promise.resolve();
       assert.ok(calls.indexOf("cancel") < calls.indexOf("prepare"));
       const cancellations = calls.filter((item) => item === "cancel").length;
@@ -212,10 +209,7 @@ describe("Run autocomplete cancellation boundary", () => {
       });
       assert.equal(receipt.accepted, true);
       assert.deepEqual(calls, ["cancel", "restart"]);
-      assert.deepEqual(
-        replacement.mock.calls.map((call) => call.arguments),
-        [[embedded]],
-      );
+      assert.deepEqual(globalThis.callArgs(replacement), [[embedded]]);
       assert.equal(cancel.mock.callCount(), 0);
       finishRestart(false);
       assert.equal((await receipt.done).status, "unavailable");
@@ -273,19 +267,13 @@ describe("Run autocomplete cancellation boundary", () => {
     try {
       assert.equal(lumine.workspace.getActiveTextEditor(), activeEditor);
       await main.run(false, event);
-      assert.deepEqual(
-        retiring.mock.calls.map((call) => call.arguments),
-        [[editor]],
-      );
+      assert.deepEqual(globalThis.callArgs(retiring), [[editor]]);
       assert.equal(cancel.mock.callCount(), 0);
 
       publications.registrations.dispose();
       await running;
 
-      assert.deepEqual(
-        cancel.mock.calls.map((call) => call.arguments),
-        [[editor]],
-      );
+      assert.deepEqual(globalThis.callArgs(cancel), [[editor]]);
       assert.equal(retiring.mock.callCount(), 1);
     } finally {
       activeEditor.destroy();

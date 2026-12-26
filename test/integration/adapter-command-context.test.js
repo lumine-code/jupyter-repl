@@ -168,10 +168,7 @@ describe("adapter command ownership", () => {
     t.mock.method(lumine.workspace, "getTextEditorForId", () => ordinary);
     assert.equal(capture(getAdapters, integration, ordinary), null);
     assert.equal(lumine.workspace.getPaneItems.mock.callCount(), 0);
-    assert.deepEqual(
-      provider.getAdapterForItem.mock.calls.map((call) => call.arguments),
-      [[ordinary]],
-    );
+    assert.deepEqual(globalThis.callArgs(provider.getAdapterForItem), [[ordinary]]);
   });
 
   it("revokes detached providers and reaches a replacement only through the live getter", (t) => {

@@ -64,7 +64,7 @@ describe("teardown with a running kernel", () => {
     lumine.emitter.emit("will-destroy");
 
     assert.equal(kernel.destroyed, 1);
-    assert.ok(kernel.shutdowns === 0);
+    assert.equal(kernel.shutdowns, 0);
   });
 
   // Destroying a kernel changes the current one, and the status bar answers
@@ -108,7 +108,7 @@ describe("teardown with a running kernel", () => {
     lumine.emitter.emit("will-destroy");
 
     assert.deepEqual(order, ["subscriptions", ["pending", true], ["running", true]]);
-    assert.ok(manager._pendingStarts.size === 0);
+    assert.equal(manager._pendingStarts.size, 0);
   });
 
   // `CompositeDisposable#add` is a silent no-op once disposed, and the store

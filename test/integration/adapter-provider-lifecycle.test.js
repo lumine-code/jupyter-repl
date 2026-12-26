@@ -241,7 +241,7 @@ describe("notebook adapter provider edge ownership", () => {
     assert.equal(transport.requests.length, 2);
     jobs[0].lease.dispose();
     assert.equal(jobs[1].active, true);
-    assert.ok(jobs[1].disposed === 0);
+    assert.equal(jobs[1].disposed, 0);
     lateOutput();
     assert.equal(adapter.appendTargetOutput.mock.callCount(), 0);
     transport.reply(transport.requests[1], "stream", { name: "stdout", text: "current provider" });
@@ -266,7 +266,7 @@ describe("notebook adapter provider edge ownership", () => {
     assert.equal((await receipt.done).status, "unavailable");
     await flush();
     assert.equal(disposed.mock.callCount(), 1);
-    assert.ok(transport.requests.length === 0);
+    assert.equal(transport.requests.length, 0);
     assert.equal(owner.isDestroyed(), false);
     assert.equal(adapter.finishTargetExecution.mock.callCount(), 0);
   });
@@ -280,7 +280,7 @@ describe("notebook adapter provider edge ownership", () => {
     );
     await flush();
     assert.equal(jobs[0].active, true);
-    assert.ok(jobs[0].disposed === 0);
+    assert.equal(jobs[0].disposed, 0);
     transport.reply(transport.requests[0], "execute_reply", { status: "ok" }, "shell");
     transport.reply(transport.requests[0], "status", { execution_state: "idle" });
     assert.equal((await execution).status, "ok");
@@ -298,7 +298,7 @@ describe("notebook adapter provider edge ownership", () => {
     assert.equal(outcome.status, "error");
     assert.equal(outcome.error.ename, "TypeError");
     assert.ok(outcome.error.evalue.includes("must return a Disposable"));
-    assert.ok(transport.requests.length === 0);
+    assert.equal(transport.requests.length, 0);
     assert.equal(kernel.interrupt.mock.callCount(), 0);
   });
 });

@@ -1,6 +1,5 @@
 const { describe, afterEach, it, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const etch = require("@lumine-code/etch");
 const OutputStore = require("../../lib/store/output");
 const ResultViewComponent = require("../../lib/components/result-view/result-view");
@@ -86,7 +85,7 @@ describe("the result bubble", () => {
     assert.ok(component.element.textContent.includes("42"));
   });
 
-  it("refreshes image actions when a replacement store has the same output count", async () => {
+  it("refreshes image actions when a replacement store has the same output count", () => {
     const image = new OutputStore();
     image.appendOutput({
       output_type: "display_data",
@@ -366,7 +365,7 @@ describe("the result bubble", () => {
     press(component.element.querySelector(".result-resize"), 500, 500);
     // The owner has to relax its re-measure budget for the whole gesture, or
     // the editor freezes at the pre-drag height four frames in.
-    assert.ok(onUserResize.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [true])));
+    globalThis.assertCalledWith(onUserResize, true);
 
     drag(420, 460);
     assert.equal(component.resizedWidth, Math.max(MIN_RESIZE_WIDTH, width - 80));
@@ -382,7 +381,7 @@ describe("the result bubble", () => {
     assert.equal(component.resizedHeight, MIN_RESIZE_HEIGHT);
 
     release();
-    assert.ok(onUserResize.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [false])));
+    globalThis.assertCalledWith(onUserResize, false);
 
     // The window listeners went with the release, so a stray move is nothing.
     drag(900, 900);
@@ -436,7 +435,7 @@ describe("the result bubble", () => {
     store.appendOutput(stream("two\n"));
     etch.updateSync(component);
     component.afterRender();
-    assert.ok(actions.getImage.mock.callCount() === 0);
+    assert.equal(actions.getImage.mock.callCount(), 0);
 
     // A new output can carry one, so this one is worth walking the tree for.
     store.appendOutput({
@@ -462,7 +461,7 @@ describe("the result bubble", () => {
     display.scrollTop = 5;
     component.afterRender();
 
-    assert.ok(display.scrollTop === 0);
+    assert.equal(display.scrollTop, 0);
   });
 });
 
@@ -528,8 +527,8 @@ describe("measuring after attachment", () => {
       );
 
       assert.equal(view.destroyed, true);
-      assert.ok(markers.markers.size === 0);
-      assert.ok(markers.bubblesByRow.size === 0);
+      assert.equal(markers.markers.size, 0);
+      assert.equal(markers.bubblesByRow.size, 0);
       editor.destroy();
     } finally {
       global.ResizeObserver = previousResizeObserver;
@@ -593,12 +592,7 @@ describe("measuring after attachment", () => {
       );
 
       view.setUserResizing(true);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          pin.mock.calls,
-          [view.decoration],
-        ),
-      );
+      globalThis.assertCalledWith(pin, view.decoration);
       assert.equal(dispose.mock.callCount(), 0);
 
       // One gesture, one pin: a repeat start must not strand the first.
@@ -703,12 +697,7 @@ describe("measuring after attachment", () => {
       view.outputStore.appendOutput(stream("line\n".repeat(50)));
       etch.updateSync(view.component);
       view.component.afterRender();
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          invalidations.mock.calls,
-          [view.decoration],
-        ),
-      );
+      globalThis.assertCalledWith(invalidations, view.decoration);
       assert.equal(invalidations.mock.callCount(), 1);
 
       // A re-render without new content — the round trip a measurement pass
@@ -767,12 +756,7 @@ describe("measuring after attachment", () => {
       etch.updateSync(view.component);
       view.component.afterRender();
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          invalidations.mock.calls,
-          [view.decoration],
-        ),
-      );
+      globalThis.assertCalledWith(invalidations, view.decoration);
       // One update flushes every bubble that grew this frame, so it is queued
       // on the editor's document scheduler — after they have all invalidated,
       // still before the frame paints.
@@ -878,11 +862,7 @@ describe("the copy action", () => {
 
     await actions.copyToClipboard(element, [latexOutput]);
 
-    assert.ok(
-      lumine.clipboard.write.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["24.775 deg"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.clipboard.write, "24.775 deg");
   });
 
   it("prefers the rendered DOM text when there is some", async (t) => {
@@ -895,11 +875,7 @@ describe("the copy action", () => {
 
     await actions.copyToClipboard(element, [latexOutput]);
 
-    assert.ok(
-      lumine.clipboard.write.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["rendered text"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.clipboard.write, "rendered text");
   });
 
   it("falls back to the LaTeX source for a math-only bundle", async (t) => {
@@ -915,11 +891,7 @@ describe("the copy action", () => {
     assert.equal(actions.hasCopyableContent([mathOnly]), true);
     await actions.copyToClipboard(document.createElement("div"), [mathOnly]);
 
-    assert.ok(
-      lumine.clipboard.write.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["$x^2$"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.clipboard.write, "$x^2$");
   });
 });
 
@@ -980,12 +952,7 @@ describe("a bubble whose content resizes itself", () => {
     etch.updateSync(view.component);
     view.component.afterRender();
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        invalidations.mock.calls,
-        [view.decoration],
-      ),
-    );
+    globalThis.assertCalledWith(invalidations, view.decoration);
   });
 
   it("ignores the measurement's own echo", () => {

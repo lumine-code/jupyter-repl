@@ -49,11 +49,7 @@ describe("code-manager scaling", () => {
       assert.equal(block.row, 2);
       if (editor.getBuffer().getLanguageMode().asynchronousSyntax)
         assert.equal(foldQueries.mock.callCount(), 0);
-      else
-        assert.deepEqual(
-          foldQueries.mock.calls.map((call) => call.arguments),
-          [[0]],
-        );
+      else assert.deepEqual(globalThis.callArgs(foldQueries), [[0]]);
       const result = await editor.analyzeSyntax(
         require.resolve("../helpers/source-analysis"),
         "inspectBlocks",

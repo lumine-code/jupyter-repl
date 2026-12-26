@@ -83,7 +83,7 @@ describe("CommRegistry", () => {
       registry.handleIOPubMessage(openMessage("c1", "someone.elses.target"));
       await settle();
 
-      assert.ok(sent.length === 0);
+      assert.equal(sent.length, 0);
       assert.equal(registry.getComm("c1"), undefined);
     });
 
@@ -108,7 +108,7 @@ describe("CommRegistry", () => {
       registry.handleIOPubMessage(openMessage("c1"));
       await settle();
 
-      assert.ok(opened.length === 0);
+      assert.equal(opened.length, 0);
     });
   });
 
@@ -219,7 +219,7 @@ describe("CommRegistry", () => {
       const { registry, sent } = build();
       const comm = registry.createComm("jupyter.widget", "c1");
 
-      assert.ok(sent.length === 0);
+      assert.equal(sent.length, 0);
 
       comm.open({ state: {} });
 
@@ -260,7 +260,7 @@ describe("CommRegistry", () => {
       sent.length = 0;
       comm.send({ value: 1 });
 
-      assert.ok(sent.length === 0);
+      assert.equal(sent.length, 0);
     });
   });
 
@@ -397,7 +397,7 @@ describe("CommRegistry", () => {
 
       registry.clear("Kernel restarted");
 
-      assert.ok(sent.length === 0);
+      assert.equal(sent.length, 0);
     });
 
     it("drops targets too on dispose", async () => {
@@ -439,7 +439,7 @@ describe("CommRegistry", () => {
       // anyone else's memory, and it is exactly the large payload — an image
       // frame, a canvas update — where copying every message would show.
       const owned = new Uint8Array([1, 2, 3, 4]);
-      assert.ok(owned.byteOffset === 0);
+      assert.equal(owned.byteOffset, 0);
       assert.equal(owned.byteLength, owned.buffer.byteLength);
 
       const [view] = fromWireBuffers([owned]);

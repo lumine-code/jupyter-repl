@@ -116,7 +116,7 @@ describe("Jupyter MCP execution receipts", () => {
     const receipt = await runtime.executeCode({ ...codeArgs(), kernelId: "missing" });
     assert.equal(receipt.accepted, false);
     assert.equal(receipt.error.code, "kernel_not_found");
-    assert.ok(sends.length === 0);
+    assert.equal(sends.length, 0);
     await rejected(
       runtime.executeCode({ operationId: "no-kernel", code: "x" }),
       "invalid_arguments",
@@ -151,7 +151,7 @@ describe("Jupyter MCP execution receipts", () => {
     const first = runtime.runCell({ ...notebookArgs(), cellId: "cell-a" });
     const again = runtime.runCell({ ...notebookArgs(), cellId: "cell-a" });
     assert.equal(ledger.operations.size, 1);
-    assert.ok(sends.length === 0);
+    assert.equal(sends.length, 0);
     resolve(JSON.parse(JSON.stringify(notebook)));
     const replies = await Promise.all([first, again]);
     await flush();
@@ -197,7 +197,7 @@ describe("Jupyter MCP execution receipts", () => {
     );
     controller.abort();
     await rejected(observation, "observation_cancelled");
-    assert.ok(runtime.waiters.size === 0);
+    assert.equal(runtime.waiters.size, 0);
     assert.equal(kernel.interrupt.mock.callCount(), 0);
     assert.equal(
       (await runtime.getExecution({ executionId: receipt.executionId })).state,
@@ -234,8 +234,8 @@ describe("Jupyter MCP execution receipts", () => {
     assert.equal(sends.length, 1);
     for (const controller of controllers) controller.abort();
     await settled;
-    assert.ok(runtime.pendingWaits === 0);
-    assert.ok(runtime.waiters.size === 0);
+    assert.equal(runtime.pendingWaits, 0);
+    assert.equal(runtime.waiters.size, 0);
   });
 
   it("releases all observation quota on provider teardown", async () => {
@@ -251,8 +251,8 @@ describe("Jupyter MCP execution receipts", () => {
       results.every((record) => record.state === "error"),
       true,
     );
-    assert.ok(runtime.pendingWaits === 0);
-    assert.ok(runtime.waiters.size === 0);
+    assert.equal(runtime.pendingWaits, 0);
+    assert.equal(runtime.waiters.size, 0);
     assert.equal(kernel.interrupt.mock.callCount(), 0);
   });
 
@@ -273,7 +273,7 @@ describe("Jupyter MCP execution receipts", () => {
       runtime.executeCode(codeArgs(), { signal: before.signal }),
       "observation_cancelled",
     );
-    assert.ok(ledger.operations.size === 0);
+    assert.equal(ledger.operations.size, 0);
     const after = new AbortController();
     await runtime.executeCode(codeArgs(), { signal: after.signal });
     after.abort();
@@ -293,7 +293,7 @@ describe("Jupyter MCP execution receipts", () => {
     adapter.binding = { id: "other" };
     const foreign = await runtime.runCell({ ...notebookArgs("foreign"), cellId: "cell-a" });
     assert.equal(foreign.error.code, "kernel_not_bound");
-    assert.ok(sends.length === 0);
+    assert.equal(sends.length, 0);
   });
 
   it("binds an existing kernel, exposes the updated revision and runs the new notebook cell", async () => {
@@ -326,7 +326,7 @@ describe("Jupyter MCP execution receipts", () => {
     assert.equal(completed.state, "done");
     assert.equal(completed.notebookRevision, "revision-1");
     assert.equal(completed.dispatched, false);
-    assert.ok(sends.length === 0);
+    assert.equal(sends.length, 0);
   });
 
   it("refuses replacing a busy binding and rejects stale revision before binding", async () => {
@@ -427,15 +427,16 @@ describe("Jupyter MCP execution receipts", () => {
     const receipt = await runtime.executeCode(codeArgs());
     await flush();
     runtime.dispose();
-    assert.ok(resets.size === 0);
+    assert.equal(resets.size, 0);
     runtime = new Runtime(context, ledger);
     const again = await runtime.executeCode(codeArgs());
     assert.equal(again.executionId, receipt.executionId);
     assert.equal(again.error.outcomeUnknown, true);
     assert.equal(sends.length, 1);
     sends[0].observe({ output_type: "stream", text: "late" });
-    assert.ok(
-      (await runtime.getExecution({ executionId: receipt.executionId })).outputs.length === 0,
+    assert.equal(
+      (await runtime.getExecution({ executionId: receipt.executionId })).outputs.length,
+      0,
     );
   });
 
@@ -456,8 +457,8 @@ describe("Jupyter MCP execution receipts", () => {
     assert.equal(runtime.kernelSessions.size, 1);
     store.runningKernels = [];
     removed(kernel);
-    assert.ok(runtime.kernelSessions.size === 0);
-    assert.ok(resets.size === 0);
+    assert.equal(runtime.kernelSessions.size, 0);
+    assert.equal(resets.size, 0);
   });
 
   it("retains operation protection when a completed result leaves the bounded cache", async () => {
@@ -484,7 +485,7 @@ describe("Jupyter MCP execution receipts", () => {
       runtime.getExecution({ executionId: "unknown", waitMs: Infinity }),
       "invalid_arguments",
     );
-    assert.ok(sends.length === 0);
+    assert.equal(sends.length, 0);
   });
 });
 

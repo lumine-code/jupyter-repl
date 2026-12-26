@@ -199,7 +199,7 @@ describe("shell request lifetimes", () => {
         kernel.onIOMessage(statusMessage(requestId, "idle"));
       }
 
-      assert.ok(Object.keys(kernel.executionCallbacks).length === 0);
+      assert.equal(Object.keys(kernel.executionCallbacks).length, 0);
       assert.equal(kernel.shellSocket.sent.length, 100);
     });
 

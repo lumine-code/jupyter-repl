@@ -163,12 +163,7 @@ describe("the shared result pipeline", () => {
       assert.equal(kernel.outputStore.outputs[0].text, "one two three");
       assert.equal(view.getActionOutputs()[0], kernel.outputStore.outputs[0]);
       assert.equal(view.component.props.showResult, false);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          kernel.setLastOutputStore.mock.calls,
-          [kernel.outputStore],
-        ),
-      );
+      globalThis.assertCalledWith(kernel.setLastOutputStore, kernel.outputStore);
       assert.deepEqual(
         messages.map((message) => message.text),
         ["one ", "two ", "three"],
@@ -190,7 +185,7 @@ describe("the shared result pipeline", () => {
       assert.deepEqual(view.outputStore.outputs[0].data, { "text/markdown": "# Heading" });
       assert.equal(view.outputStore.status, "ok");
       assert.equal(view.component.props.showResult, true);
-      assert.ok(kernel.outputStore.outputs.length === 0);
+      assert.equal(kernel.outputStore.outputs.length, 0);
       assert.equal(kernel.execute.mock.callCount(), 0);
       if (completion)
         assert.partialDeepStrictEqual(await completion, {
@@ -243,9 +238,8 @@ describe("the shared result pipeline", () => {
         { code: "value()", row: 0, cellType: "code" },
       );
       assert.ok(
-        !((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          kernel.setLastOutputStore.mock.calls,
-          [kernel.outputStore],
+        !kernel.setLastOutputStore.mock.calls.some((call) =>
+          isDeepStrictEqual(call.arguments, [kernel.outputStore]),
         ),
       );
       assert.equal(lumine.workspace.showDockItem.mock.callCount(), 0);
@@ -274,10 +268,7 @@ describe("the shared result pipeline", () => {
         { code: "second()", cellType: "code", row: 1 },
       ]);
       assert.equal(outcome.success, true);
-      assert.deepEqual(
-        workspace.showDockItem.mock.calls.map((call) => call.arguments),
-        [[pane]],
-      );
+      assert.deepEqual(globalThis.callArgs(workspace.showDockItem), [[pane]]);
       assert.equal(dock.isContentVisible(), false);
       assert.deepEqual(
         kernel.outputStore.outputs.map((output) => output.text),

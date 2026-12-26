@@ -106,7 +106,7 @@ describe("kernel launch readiness", () => {
     kernel.monitor(() => started++);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
-    assert.ok(started === 0);
+    assert.equal(started, 0);
 
     kernel.ioSocket.emit("message", probeIdle(kernel));
     assert.equal(started, 1);
@@ -123,7 +123,7 @@ describe("kernel launch readiness", () => {
     kernel.shellSocket.emit("connect");
     kernel.ioSocket.emit("connect");
 
-    assert.ok(started === 0);
+    assert.equal(started, 0);
   });
 
   it("completes once, however many signals arrive", () => {
@@ -149,7 +149,7 @@ describe("kernel launch readiness", () => {
 
     // Already-connected sockets must not satisfy a restart: the old kernel is
     // gone, and only the new one can produce traffic.
-    assert.ok(restarted === 0);
+    assert.equal(restarted, 0);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
@@ -177,7 +177,7 @@ describe("kernel launch readiness", () => {
       parent_header: { msg_id: "ready_probe_0_stale", msg_type: "kernel_info_request" },
     });
 
-    assert.ok(restarted === 0);
+    assert.equal(restarted, 0);
   });
 
   it("does not let a reconnect event stand in for the new process answering", () => {
@@ -190,7 +190,7 @@ describe("kernel launch readiness", () => {
     kernel.shellSocket.emit("connect");
     kernel.ioSocket.emit("connect");
 
-    assert.ok(restarted === 0);
+    assert.equal(restarted, 0);
   });
 
   it("requires the current probe even on first launch", () => {
@@ -203,7 +203,7 @@ describe("kernel launch readiness", () => {
       parent_header: { msg_id: "unrelated", msg_type: "status" },
     });
 
-    assert.ok(started === 0);
+    assert.equal(started, 0);
 
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
@@ -221,9 +221,9 @@ describe("kernel launch readiness", () => {
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
 
-    assert.ok(kernel.ioSocket.listenerCount("message") === 0);
-    assert.ok(kernel.ioSocket.listenerCount("connect") === 0);
-    assert.ok(kernel.shellSocket.listenerCount("message") === 0);
+    assert.equal(kernel.ioSocket.listenerCount("message"), 0);
+    assert.equal(kernel.ioSocket.listenerCount("connect"), 0);
+    assert.equal(kernel.shellSocket.listenerCount("message"), 0);
   });
 
   it("keeps the status bar still while it waits", () => {
@@ -316,8 +316,8 @@ describe("kernel launch readiness", () => {
     assert.equal(fail.mock.callCount(), 1);
     assert.ok(fail.mock.calls.at(-1).arguments[0].message.includes("shell and IOPub"));
     assert.equal(kernel._readyProbe, null);
-    assert.ok(kernel.ioSocket.listenerCount("message") === 0);
-    assert.ok(kernel.shellSocket.listenerCount("message") === 0);
+    assert.equal(kernel.ioSocket.listenerCount("message"), 0);
+    assert.equal(kernel.shellSocket.listenerCount("message"), 0);
     assert.deepEqual(Object.keys(kernel.executionCallbacks), []);
   });
 
@@ -374,7 +374,7 @@ describe("kernel launch readiness", () => {
       assert.equal(kernel.ioSocket.listenerCount("message"), 1);
       kernel.shellSocket.emit("message", probeReply(kernel));
       kernel.ioSocket.emit("message", probeIdle(kernel));
-      assert.ok(kernel.ioSocket.listenerCount("message") === 0);
+      assert.equal(kernel.ioSocket.listenerCount("message"), 0);
     }
   });
 
@@ -387,7 +387,7 @@ describe("kernel launch readiness", () => {
     kernel.shellSocket.emit("message", probeReply(kernel));
     kernel.ioSocket.emit("message", probeIdle(kernel));
 
-    assert.ok(started === 0);
+    assert.equal(started, 0);
   });
 });
 

@@ -40,8 +40,8 @@ describe("inline result scaling", () => {
         const teardown = t.mock.method(view.component, "destroy");
 
         view.destroy();
-        assert.ok(markers.markers.size === 0);
-        assert.ok(markers.bubblesByRow.size === 0);
+        assert.equal(markers.markers.size, 0);
+        assert.equal(markers.bubblesByRow.size, 0);
         markers.clear();
         view.destroy();
         assert.equal(teardown.mock.callCount(), 1);
@@ -175,7 +175,7 @@ describe("inline result scaling", () => {
   });
 
   describe("the result layout's position", () => {
-    it("announces an update only when a value really changed", async () => {
+    it("announces an update only when a value really changed", () => {
       // Every listener re-renders, and position refreshes arrive wholesale
       // with all values usually identical.
       const store = new OutputStore();
@@ -196,7 +196,7 @@ describe("inline result scaling", () => {
       assert.equal(updates, 2);
       assert.equal(layout.position.lineLength, 11);
       assert.equal(layout.position.charWidth, 8);
-      assert.ok(dataUpdates === 0);
+      assert.equal(dataUpdates, 0);
       layout.destroy();
     });
   });
@@ -345,7 +345,7 @@ describe("inline result scaling", () => {
           assert.equal(view._contentDirty, false);
         }
         assert.notEqual(first.layout.position, second.layout.position);
-        assert.ok(dataUpdates === 0);
+        assert.equal(dataUpdates, 0);
 
         first.destroy();
         assert.equal(observer.disconnected, false);
@@ -359,7 +359,7 @@ describe("inline result scaling", () => {
         assert.equal(first.layout.position.charWidth, 10);
         assert.equal(second.layout.position.charWidth, 12);
         assert.equal(second.layout.position.lineLength, 36);
-        assert.ok(dataUpdates === 0);
+        assert.equal(dataUpdates, 0);
 
         width = 500;
         observer.callback([]);
@@ -372,7 +372,7 @@ describe("inline result scaling", () => {
         );
         lateRead();
         observer.callback([]);
-        assert.ok(readers.length === 0);
+        assert.equal(readers.length, 0);
         assert.equal(second.layout.position.editorWidth, 400);
       } finally {
         try {

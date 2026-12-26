@@ -162,7 +162,7 @@ describe("jupyter-repl example picker", () => {
       await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
 
       assert.equal(create.mock.callCount(), 0);
-      assert.ok(pickers.length === 0);
+      assert.equal(pickers.length, 0);
     } finally {
       retirement.dispose();
     }
@@ -252,10 +252,7 @@ describe("jupyter-repl example picker", () => {
 
     await picker.selectList.runAction("jupyter-repl:open-example-with");
 
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
-      [[{ path: item.filePath, pane }]],
-    );
+    assert.deepEqual(globalThis.callArgs(open), [[{ path: item.filePath, pane }]]);
     assert.equal(picker.selectListHost.isVisible(), false);
   });
 
@@ -290,18 +287,12 @@ describe("jupyter-repl example picker", () => {
     const replacement = provideLauncher(replacementOpen);
 
     await picker.selectList.runAction("jupyter-repl:open-example-with");
-    assert.deepEqual(
-      replacementOpen.mock.calls.map((call) => call.arguments),
-      [[options]],
-    );
+    assert.deepEqual(globalThis.callArgs(replacementOpen), [[options]]);
     assert.equal(originalOpen.mock.callCount(), 0);
 
     replacement.dispose();
     await picker.selectList.runAction("jupyter-repl:open-example-with");
-    assert.deepEqual(
-      originalOpen.mock.calls.map((call) => call.arguments),
-      [[options]],
-    );
+    assert.deepEqual(globalThis.callArgs(originalOpen), [[options]]);
 
     const renewed = provideLauncher(replacementOpen);
     original.dispose();
@@ -314,14 +305,8 @@ describe("jupyter-repl example picker", () => {
       (error) =>
         error instanceof Error && error.message === "The Launcher package is not available.",
     );
-    assert.deepEqual(
-      replacementOpen.mock.calls.map((call) => call.arguments),
-      [[options], [options]],
-    );
-    assert.deepEqual(
-      originalOpen.mock.calls.map((call) => call.arguments),
-      [[options]],
-    );
+    assert.deepEqual(globalThis.callArgs(replacementOpen), [[options], [options]]);
+    assert.deepEqual(globalThis.callArgs(originalOpen), [[options]]);
   });
 
   it("does not call Launcher after the action signal or examples picker retires", async (t) => {

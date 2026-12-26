@@ -10,7 +10,7 @@ replay spec pins the premise against ground truth.
 Recorded through jupyter_client, the reference client, rather than the
 package's own transport: the bundled zeromq is built for Electron's ABI and
 asserts under plain Node, and a spec renderer cannot construct a real socket
-at all (see test/integration/jmp-socket.test.js). What matters is what the kernel sends,
+at all (see test/unit/jmp-socket.test.js). What matters is what the kernel sends,
 and that is the same whoever asks.
 
 Builds and CI use the committed fixture. CI also exercises the recorder's

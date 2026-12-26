@@ -151,7 +151,7 @@ describe("the explicit jupyter.execution service", () => {
       outcome.results.map((entry) => entry.status),
       ["ok"],
     );
-    assert.ok(store.markersMapping.get(editor.id).markers.size === 0);
+    assert.equal(store.markersMapping.get(editor.id).markers.size, 0);
   });
 
   it("preserves unknown execution outcome metadata through the facade receipt", async (t) => {

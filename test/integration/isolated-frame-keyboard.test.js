@@ -316,10 +316,7 @@ describe("remote HTML output frame host lifetime", () => {
     assert.notEqual(replacement, first);
     assert.equal(first.isConnected, false);
     assert.equal(replacement.isConnected, true);
-    assert.deepEqual(
-      lumine.keymaps.registerFrameHost.mock.calls.map((call) => call.arguments),
-      [[root]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.keymaps.registerFrameHost), [[root]]);
     assert.equal(keyboardHost.dispose.mock.callCount(), 0);
 
     const destruction = component.destroy();

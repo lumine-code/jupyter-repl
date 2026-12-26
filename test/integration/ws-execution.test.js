@@ -1,6 +1,5 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const WSKernel = require("../../lib/ws-kernel");
 
 function setup(t) {
@@ -102,19 +101,12 @@ describe("remote execution lifetime", () => {
   it("forbids input from background watches and settles their cancelled futures", async (t) => {
     const { kernel, connection, reject, seen, callback } = setup(t);
     kernel.executeWatch("input()", callback);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        connection.requestExecute.mock.calls,
-        [
-          {
-            code: "input()",
-            silent: false,
-            store_history: false,
-            allow_stdin: false,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(connection.requestExecute, {
+      code: "input()",
+      silent: false,
+      store_history: false,
+      allow_stdin: false,
+    });
     reject(new Error("Cancelled"));
     await Promise.resolve();
     assert.deepEqual(
@@ -132,9 +124,7 @@ describe("remote execution lifetime", () => {
       return future;
     });
     const codes = () =>
-      connection.requestExecute.mock.calls
-        .map((call) => call.arguments)
-        .map(([request]) => request.code);
+      globalThis.callArgs(connection.requestExecute).map(([request]) => request.code);
     const complete = async (index) => {
       futures[index].onReply(reply);
       futures[index].onIOPub(idle);

@@ -131,7 +131,7 @@ describe("the persistent MathJax worker client", () => {
     worker.reply(worker.requests[1], { runs });
     assert.equal((await failed).message, "conversion failed");
     assert.deepEqual(await valid, runs);
-    assert.ok(worker.terminations === 0);
+    assert.equal(worker.terminations, 0);
     assert.equal(createWorker.mock.callCount(), 1);
   });
 
@@ -145,7 +145,7 @@ describe("the persistent MathJax worker client", () => {
     worker.reply(worker.requests[1]);
     await retry;
     assert.equal(createWorker.mock.callCount(), 1);
-    assert.ok(worker.terminations === 0);
+    assert.equal(worker.terminations, 0);
   });
 
   it("rejects malformed results and retires the worker instead of leaving queued work pending", async () => {
@@ -200,7 +200,7 @@ describe("the persistent MathJax worker client", () => {
     failedWorker.dispatchEvent(new MessageEvent("messageerror"));
 
     assert.equal(client.record, null);
-    assert.ok(client.pending.size === 0);
+    assert.equal(client.pending.size, 0);
     // Let afterEach retire the worker if the Chromium event was not handled.
     // Awaiting the requests in that case would wait for MathJax or its timeout.
     if (client.record) return;
@@ -221,7 +221,7 @@ describe("the persistent MathJax worker client", () => {
     assert.ok(runs[0]?.svg.includes("<svg"));
     assert.equal(terminate.mock.callCount(), 1);
     assert.deepEqual(
-      revokeUrl.mock.calls.map((call) => call.arguments).filter(([url]) => url === failedUrl),
+      globalThis.callArgs(revokeUrl).filter(([url]) => url === failedUrl),
       [[failedUrl]],
     );
   });
@@ -354,11 +354,11 @@ describe("the persistent MathJax worker client", () => {
     advance(60);
     await Promise.resolve();
     assert.equal(settled, false);
-    assert.ok(worker.terminations === 0);
+    assert.equal(worker.terminations, 0);
     worker.reply(worker.requests[1], { runs: [] });
     assert.deepEqual(await second, []);
     advance(1000);
-    assert.ok(worker.terminations === 0);
+    assert.equal(worker.terminations, 0);
   });
 
   it("does not count unknown replies as progress for a stalled request", async (t) => {

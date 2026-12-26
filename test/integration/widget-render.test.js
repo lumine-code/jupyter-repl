@@ -112,7 +112,7 @@ describe("rendering a widget view", () => {
 
         assert.equal(manager.views.length, 2);
         assert.equal(manager.views[0].removed, 1);
-        assert.ok(manager.views[1].removed === 0);
+        assert.equal(manager.views[1].removed, 0);
         assert.equal(component.element.querySelector(".fake-widget"), manager.views[1].el);
       } finally {
         registry.releaseModel("same-id");
@@ -130,7 +130,7 @@ describe("rendering a widget view", () => {
       await settle();
 
       assert.equal(manager.views.length, 1);
-      assert.ok(manager.views[0].removed === 0);
+      assert.equal(manager.views[0].removed, 0);
     });
 
     it("disposes the old view before building the new one", async () => {
@@ -145,7 +145,7 @@ describe("rendering a widget view", () => {
 
       assert.equal(manager.views.length, 2);
       assert.equal(manager.views[0].removed, 1);
-      assert.ok(manager.views[1].removed === 0);
+      assert.equal(manager.views[1].removed, 0);
     });
 
     it("rebuilds when the manager changes under the same id", async () => {
@@ -172,7 +172,7 @@ describe("rendering a widget view", () => {
       manager.release();
       await settle();
 
-      assert.ok(manager.views.length === 0);
+      assert.equal(manager.views.length, 0);
     });
 
     it("disposes the view it holds", async () => {
@@ -195,7 +195,7 @@ describe("rendering a widget view", () => {
       manager.release();
       await settle();
 
-      assert.ok(manager.views.length === 0);
+      assert.equal(manager.views.length, 0);
     });
 
     it("disposes a view that arrived after it was destroyed", async () => {

@@ -37,29 +37,23 @@ describe("KernelPicker capabilities", () => {
       );
       t.mock.method(buffer, "setTextInRange", () => {});
       await picker.insertKernelComment({ name: "python3" });
-      assert.deepEqual(
-        buffer.getTextInRange.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(buffer.getTextInRange), [
         [
           [
-            [
-              [0, 0],
-              [0, 4096],
-            ],
+            [0, 0],
+            [0, 4096],
           ],
         ],
-      );
-      assert.deepEqual(
-        buffer.setTextInRange.mock.calls.map((call) => call.arguments),
+      ]);
+      assert.deepEqual(globalThis.callArgs(buffer.setTextInRange), [
         [
           [
-            [
-              [0, 0],
-              [0, length],
-            ],
-            "#:: python3",
+            [0, 0],
+            [0, length],
           ],
+          "#:: python3",
         ],
-      );
+      ]);
     } finally {
       editor.destroy();
     }

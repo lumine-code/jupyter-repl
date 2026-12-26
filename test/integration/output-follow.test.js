@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const etch = require("@lumine-code/etch");
 const OutputStore = require("../../lib/store/output");
 const ResultViewComponent = require("../../lib/components/result-view/result-view");
@@ -157,9 +156,7 @@ for (const surface of ["result bubble", "dock output"]) {
       component.destroy();
       component = null;
 
-      assert.ok(
-        remove.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["scroll", listener])),
-      );
+      globalThis.assertCalledWith(remove, "scroll", listener);
     });
   });
 }

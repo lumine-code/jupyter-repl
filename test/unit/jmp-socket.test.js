@@ -92,7 +92,7 @@ describe("jmp socket connection monitoring", () => {
     });
 
     assert.doesNotThrow(() => socket.connect("inproc://spec-endpoint"));
-    assert.ok(observerAccesses === 0);
+    assert.equal(observerAccesses, 0);
     assert.equal(socket._eventLoopStarted, false);
     assert.equal(socket._connectedAddresses.has("inproc://spec-endpoint"), true);
   });
@@ -136,7 +136,7 @@ describe("jmp socket teardown", () => {
     await Promise.resolve();
     socket.close();
 
-    assert.ok(closed === 0);
+    assert.equal(closed, 0);
 
     releaseSend();
     await sending.catch(() => {});
@@ -167,7 +167,7 @@ describe("jmp socket teardown", () => {
     const second = socket.send("two");
     await Promise.resolve();
     socket.close();
-    assert.ok(closed === 0);
+    assert.equal(closed, 0);
 
     releaseSend();
     await first;
@@ -235,7 +235,7 @@ describe("jmp socket teardown", () => {
 
     socket.close(false, true);
 
-    assert.ok(linger === 0);
+    assert.equal(linger, 0);
     assert.deepEqual(events, ["linger:0", "close"]);
   });
 
@@ -280,7 +280,7 @@ describe("jmp socket teardown", () => {
     await sending;
     await closed;
 
-    assert.ok(linger === 0);
+    assert.equal(linger, 0);
     assert.deepEqual(events, ["send", "linger:0", "close"]);
   });
 });
@@ -325,7 +325,7 @@ describe("jmp observer lifecycle at close", () => {
     assert.notEqual(unloading, ordinary);
     assert.equal(observer.close.mock.callCount(), 1);
     assert.equal(native.close.mock.callCount(), 1);
-    assert.ok(native.linger === 0);
+    assert.equal(native.linger, 0);
     assert.equal(socket._observerReleaseTimer, null);
     await unloading;
     await resources;
@@ -387,7 +387,7 @@ describe("jmp observer lifecycle at close", () => {
 
     await socket.close(true);
     await socket.closedResources;
-    assert.ok(linger === 0);
+    assert.equal(linger, 0);
     assert.deepEqual(writes, [0]);
     releaseSend();
     await sending;
@@ -475,7 +475,7 @@ describe("jmp observer lifecycle at close", () => {
     socket.close();
 
     assert.equal(socketClosed, 1);
-    assert.ok(observerClosed === 0);
+    assert.equal(observerClosed, 0);
   });
 
   it("closes the observer immediately only for a window unload", async () => {

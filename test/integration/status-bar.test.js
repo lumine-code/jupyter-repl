@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const etch = require("@lumine-code/etch");
 const StatusBar = require("../../lib/services/consumed/status-bar/status-bar-component");
 const { StatusBarConsumer } = require("../../lib/services/consumed/status-bar/status-bar");
@@ -136,7 +135,7 @@ describe("status bar tile", () => {
     flush(component);
 
     assert.ok(component.element.textContent.includes("R"));
-    assert.ok(first.listenerCount() === 0);
+    assert.equal(first.listenerCount(), 0);
     assert.equal(second.listenerCount(), 1);
   });
 
@@ -158,7 +157,7 @@ describe("status bar tile", () => {
     component.destroy();
     component = null;
 
-    assert.ok(kernel.listenerCount() === 0);
+    assert.equal(kernel.listenerCount(), 0);
   });
 });
 
@@ -174,11 +173,7 @@ describe("status bar consumer", () => {
 
     const disposable = consumer.addStatusBar(store, statusBar, () => {});
     assert.equal(statusBar.addLeftTile.mock.callCount(), 0);
-    assert.ok(
-      store.subscriptions.add.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [disposable]),
-      ),
-    );
+    globalThis.assertCalledWith(store.subscriptions.add, disposable);
 
     store.setKernel(fakeKernel());
     assert.ok(statusBar.addLeftTile.mock.callCount() > 0);
@@ -213,11 +208,10 @@ describe("status bar consumer", () => {
     // leaves most of the tile's visible area dead.
     statusBarElement.click();
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        dispatchSpy.mock.calls,
-        [lumine.views.getView(lumine.workspace), "jupyter-repl:toggle-kernel-commands"],
-      ),
+    globalThis.assertCalledWith(
+      dispatchSpy,
+      lumine.views.getView(lumine.workspace),
+      "jupyter-repl:toggle-kernel-commands",
     );
 
     disposable.dispose();

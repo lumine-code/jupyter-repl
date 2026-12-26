@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 let LumineWidgetManager;
 let registry;
 let canWriteTrait;
@@ -231,18 +230,11 @@ describe("isolated anywidget", () => {
       { type: "anywidget-get-model", ref: "anywidget:unrelated", request: 7 },
       view._generation,
     );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        view.frame.postMessage.mock.calls,
-        [
-          {
-            type: "anywidget-model",
-            request: 7,
-            error: "The child widget is not referenced by this output.",
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(view.frame.postMessage, {
+      type: "anywidget-model",
+      request: 7,
+      error: "The child widget is not referenced by this output.",
+    });
   });
 
   it("aborts and cleans the AFM without closing the shared model comm", async (t) => {
@@ -253,7 +245,7 @@ describe("isolated anywidget", () => {
     await frame.destroy();
     assert.equal(model.comm.close.mock.callCount(), 0);
     assert.equal(frame.port, null);
-    assert.ok(view._models.size === 0);
+    assert.equal(view._models.size, 0);
     // Cleanup executes in the iframe. The parent has revoked its authority,
     // so cleanup cannot send new kernel messages through the removed view.
     const count = sent.length;
@@ -328,7 +320,7 @@ describe("isolated anywidget", () => {
       assert.equal(iframe.isConnected, false);
       assert.equal(frame.port, null);
       assert.equal(view.el.isConnected, false);
-      assert.ok(view._models.size === 0);
+      assert.equal(view._models.size, 0);
     },
   );
 });

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const path = require("node:path");
 const { Emitter } = require("lumine");
 
@@ -132,12 +131,9 @@ describe("kernel startup invocation ownership", () => {
     current = false;
     ready();
     assert.equal(register.mock.callCount(), 0);
-    assert.deepEqual(
-      started.mock.calls.map((call) => call.arguments),
-      [[null]],
-    );
+    assert.deepEqual(globalThis.callArgs(started), [[null]]);
     assert.equal(transport._destroyed, true);
-    assert.ok(manager._pendingStarts.size === 0);
+    assert.equal(manager._pendingStarts.size, 0);
     assert.equal(store.startingKernels.has(editor), false);
   });
 
@@ -151,14 +147,11 @@ describe("kernel startup invocation ownership", () => {
     });
     controller.abort();
     assert.equal(transport._destroyed, true);
-    assert.ok(manager._pendingStarts.size === 0);
+    assert.equal(manager._pendingStarts.size, 0);
     assert.equal(store.startingKernels.has(editor), false);
     ready();
     assert.equal(register.mock.callCount(), 0);
-    assert.deepEqual(
-      started.mock.calls.map((call) => call.arguments),
-      [[null]],
-    );
+    assert.deepEqual(globalThis.callArgs(started), [[null]]);
   });
 
   it("resolves an inactive source editor's session with its embedded execution grammar", (t) => {
@@ -201,7 +194,7 @@ describe("kernel startup invocation ownership", () => {
     const provider = new Provider(events, { getStore: () => sourceStore });
     try {
       assert.equal(provider.getKernelForEditor(editor), publicSession);
-      assert.ok(embedded.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [editor])));
+      globalThis.assertCalledWith(embedded, editor);
       assert.equal(lumine.workspace.getPaneItems.mock.callCount(), 0);
     } finally {
       events.dispose();

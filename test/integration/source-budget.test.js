@@ -73,17 +73,14 @@ describe("Jupyter source budgets", () => {
     try {
       const read = testContext.mock.method(buffer, "getTextInRange");
       assert.equal(budget.readLineStart(editor, 3).column, 4098);
-      assert.deepEqual(
-        read.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(read), [
         [
           [
-            [
-              [3, 0],
-              [3, 4096],
-            ],
+            [3, 0],
+            [3, 4096],
           ],
         ],
-      );
+      ]);
     } finally {
       buffer.destroy();
     }
@@ -121,7 +118,7 @@ describe("Jupyter source budgets", () => {
         () => Kernel.prototype[operation].call(receiver, { length: 512 * 1024 * 1024 }),
         (error) => error instanceof Error && /Execution source exceeds/.test(error.message),
       );
-    assert.ok(receiver._nextExecutionToken === 0);
+    assert.equal(receiver._nextExecutionToken, 0);
   });
 
   it("bounds escaped JSON and the aggregate multipart frame before serialization", () => {

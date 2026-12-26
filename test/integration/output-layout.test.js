@@ -92,7 +92,7 @@ describe("output data and presentation layout", () => {
     assert.equal(dataChanged.mock.callCount(), 0);
     assert.ok(updates.mock.callCount() > 0);
     assert.equal(
-      updates.mock.calls.map((call) => call.arguments).every(([component]) => component === second),
+      globalThis.callArgs(updates).every(([component]) => component === second),
       true,
     );
     assert.deepEqual(firstLayout.position, wide);
@@ -142,13 +142,11 @@ describe("output data and presentation layout", () => {
     store.appendOutput(stream(" data"));
 
     assert.equal(
-      updates.mock.calls.map((call) => call.arguments).filter(([component]) => component === first)
-        .length,
+      globalThis.callArgs(updates).filter(([component]) => component === first).length,
       1,
     );
     assert.equal(
-      updates.mock.calls.map((call) => call.arguments).filter(([component]) => component === second)
-        .length,
+      globalThis.callArgs(updates).filter(([component]) => component === second).length,
       1,
     );
     etch.updateSync(first);

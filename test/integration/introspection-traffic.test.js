@@ -56,7 +56,7 @@ describe("replaying real introspection traffic", () => {
     const reply = fixture.messages.find((message) => message.header.msg_type === "history_reply");
     assert.equal(reply.content.status, "ok");
     assert.equal(reply.content.history.length, 1);
-    assert.ok(reply.content.history[0][0] === 0);
+    assert.equal(reply.content.history[0][0], 0);
     assert.equal(reply.content.history[0][1], 1);
     assert.equal(reply.content.history[0][2], "1 + 1");
   });

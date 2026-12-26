@@ -150,7 +150,7 @@ describe("source assistance in the addressed editor's session", () => {
       assert.equal(main.provideAutocomplete().enabled, true);
       const pending = suggestions();
       await flush();
-      assert.ok(first.transport.requests.length === 0);
+      assert.equal(first.transport.requests.length, 0);
       assert.equal(second.transport.requests.length, 1);
       second.transport.reply(second.transport.requests[0], {
         matches: ["value"],

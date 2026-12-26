@@ -74,7 +74,7 @@ describe("original regression control generation fixtures", () => {
     for (const callback of hooks.before) await callback();
     await hooks.cases[0]();
     for (const callback of hooks.after.reverse()) await callback();
-    assert.ok(listeners.size === 0);
+    assert.equal(listeners.size, 0);
     assert.ok(prepared.includes('it("keeps the original assertions"'));
   });
 

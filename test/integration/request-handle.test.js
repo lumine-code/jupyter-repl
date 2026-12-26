@@ -95,18 +95,15 @@ describe("owned Jupyter requests", () => {
     request.onDidOutput(output);
     assert.equal(kernel.execute.mock.callCount(), 0);
     assert.equal((await request.done).status, "ok");
-    assert.deepEqual(
-      output.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(output), [
       [
-        [
-          {
-            output_type: "stream",
-            name: "stdout",
-            text: "hello",
-          },
-        ],
+        {
+          output_type: "stream",
+          name: "stdout",
+          text: "hello",
+        },
       ],
-    );
+    ]);
   });
 
   it("cancels before sending when the signal is already aborted", async () => {
@@ -119,7 +116,7 @@ describe("owned Jupyter requests", () => {
       signal: controller.signal,
     });
     assert.equal((await request.done).status, "cancelled");
-    assert.ok(transport.requests.length === 0);
+    assert.equal(transport.requests.length, 0);
   });
 
   it("removes a queued execution without interrupting another client's code", async (t) => {
@@ -130,7 +127,7 @@ describe("owned Jupyter requests", () => {
     request.dispose();
     assert.equal((await request.done).status, "cancelled");
     assert.equal(transport.requests[0].cancelled, true);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
     assert.equal(interrupt.mock.callCount(), 0);
   });
 
@@ -148,7 +145,7 @@ describe("owned Jupyter requests", () => {
     assert.equal(outcome.status, "cancelled");
     assert.deepEqual(outcome.outputs, []);
     assert.equal(output.mock.callCount(), 0);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("keeps query idle suppression until detached code actually finishes", async () => {
@@ -159,8 +156,8 @@ describe("owned Jupyter requests", () => {
     assert.equal([...kernel._inFlight.values()][0].observer, null);
     transport.reply(transport.requests[0], "execute_reply", { status: "ok" }, "shell");
     transport.reply(transport.requests[0], "status", { execution_state: "idle" });
-    assert.ok(kernel._watchExecutionDepth === 0);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("forwards the background priority only for execute queries", async () => {

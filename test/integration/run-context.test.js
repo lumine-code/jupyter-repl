@@ -87,7 +87,7 @@ describe("run command context", () => {
     assert.deepEqual(first.getCursorBufferPosition().toArray(), [7, 0]);
     await step();
     assert.deepEqual(
-      single.mock.calls.map((call) => call.arguments).map(([, block]) => block.code),
+      globalThis.callArgs(single).map(([, block]) => block.code),
       ["b = [\n  2,\n]", "last()"],
     );
     assert.deepEqual(first.getCursorBufferPosition().toArray(), [7, 0]);

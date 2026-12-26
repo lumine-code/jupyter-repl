@@ -127,7 +127,7 @@ describe("traceback navigation", () => {
     assert.equal(options.pane, lumine.workspace.resolveCommandContext(location).documentPane);
     assert.equal(options.searchAllPanes, "window");
     assert.equal(options.initialLine, 3);
-    assert.ok(options.initialColumn === 0);
+    assert.equal(options.initialColumn, 0);
   });
 
   it("leaves unsupported kernel tracebacks and missing or remote paths readable", () => {

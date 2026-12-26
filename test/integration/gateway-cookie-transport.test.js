@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const http = require("node:http");
 const https = require("node:https");
 const { Writable, Readable } = require("node:stream");
@@ -202,19 +201,15 @@ describe("Gateway cookie standard transport", () => {
       "wss://controlled-gateway.invalid/api/kernels/id/channels",
       "controlled-protocol",
     );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        Socket.mock.calls,
-        [
-          "wss://controlled-gateway.invalid/api/kernels/id/channels",
-          "controlled-protocol",
-          {
-            headers: { Cookie: "scratch=1; _xsrf=scratch-xsrf" },
-            origin,
-            host: "controlled-gateway.invalid",
-          },
-        ],
-      ),
+    globalThis.assertCalledWith(
+      Socket,
+      "wss://controlled-gateway.invalid/api/kernels/id/channels",
+      "controlled-protocol",
+      {
+        headers: { Cookie: "scratch=1; _xsrf=scratch-xsrf" },
+        origin,
+        host: "controlled-gateway.invalid",
+      },
     );
   });
   it("preserves token and no-credential settings without replacing their transports", async (t) => {

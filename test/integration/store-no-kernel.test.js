@@ -85,7 +85,7 @@ describe("empty kernel store lookup", () => {
     store.activePaneItem = { getPath: () => path };
     const registration = store.prepareNotebookKernel(kernel, path);
 
-    assert.ok(store.runningKernels.length === 0);
+    assert.equal(store.runningKernels.length, 0);
     assert.equal(store.kernel, kernel);
     assert.equal(store.rollbackNotebookKernel(registration), true);
     assert.equal(store.kernel, null);
@@ -98,7 +98,7 @@ describe("empty kernel store lookup", () => {
     store.grammar = grammar;
     store.runningKernels.push(kernel);
 
-    assert.ok(store.kernelMapping.size === 0);
+    assert.equal(store.kernelMapping.size, 0);
     assert.equal(store.kernel, kernel);
   });
 
@@ -122,8 +122,8 @@ describe("empty kernel store lookup", () => {
     assert.equal(store.kernel, kernel);
     store.deleteKernel(kernel);
     assert.equal(store.kernel, null);
-    assert.ok(store.kernelMapping.size === 0);
-    assert.ok(store.runningKernels.length === 0);
+    assert.equal(store.kernelMapping.size, 0);
+    assert.equal(store.runningKernels.length, 0);
     assert.deepEqual(seen, [kernel, null, kernel, null]);
   });
 

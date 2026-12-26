@@ -181,7 +181,7 @@
        Without these rules every breakpoint inside a formula shows that space
        at the surrounding font's full width, which reads as "spaces in
        equations are too big". Values restated from MathJax's SvgMath.styles;
-       test/integration/latex-styles.test.js pins them against the installed MathJax. */
+       test/unit/latex-styles.test.js pins them against the installed MathJax. */
     mjx-break {
       white-space: normal;
       line-height: 0;

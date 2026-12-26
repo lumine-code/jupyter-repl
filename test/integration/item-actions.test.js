@@ -98,10 +98,7 @@ describe("jupyter-repl kernel picker item actions", () => {
 
     await picker.selectList.runAction("jupyter-repl:select-kernel", { source: "spec" });
 
-    assert.deepEqual(
-      picker.onConfirmed.mock.calls.map((call) => call.arguments),
-      [[picker.kernelSpecs[1]]],
-    );
+    assert.deepEqual(globalThis.callArgs(picker.onConfirmed), [[picker.kernelSpecs[1]]]);
     assert.equal(picker.onCancelled.mock.callCount(), 0);
     assert.equal(picker.selectListHost.isVisible(), false);
     const cancelled = picker.onCancelled;

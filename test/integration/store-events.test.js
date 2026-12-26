@@ -54,7 +54,7 @@ describe("kernel transport status events", () => {
     assert.equal(typeof subscription.dispose, "function");
 
     transport.setExecutionCount(9);
-    assert.ok(calls === 0);
+    assert.equal(calls, 0);
 
     subscription.dispose();
   });
@@ -99,7 +99,7 @@ describe("output store events", () => {
     store.decrementIndex();
     store.setIndex(0);
     assert.equal(store.index, -1);
-    assert.ok(calls === 0);
+    assert.equal(calls, 0);
 
     store.appendOutput({ output_type: "stream", name: "stdout", text: "only entry" });
     assert.equal(calls, 1);
@@ -135,6 +135,6 @@ describe("output store events", () => {
 
     store.appendOutput({ output_type: "stream", name: "stdout", text: "hi" });
 
-    assert.ok(calls === 0);
+    assert.equal(calls, 0);
   });
 });

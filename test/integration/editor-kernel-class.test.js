@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -131,12 +130,7 @@ describe("the jupyter-kernel editor class", () => {
     const scan = t.mock.method(lumine.workspace, "getTextEditors");
     const unrelated = t.mock.method(other, "getElement");
     store._emitKernelsChanged();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lookup.mock.calls,
-        [key, { exact: true }],
-      ),
-    );
+    globalThis.assertCalledWith(lookup, key, { exact: true });
     assert.equal(editor.element.classList.contains("jupyter-kernel"), true);
     assert.equal(split.element.classList.contains("jupyter-kernel"), true);
     store.kernelMapping.delete(key);
@@ -155,12 +149,7 @@ describe("the jupyter-kernel editor class", () => {
     const lookup = t.mock.method(lumine.workspace, "getTextEditorForId");
     startKernelFor(`Unsaved Editor ${editor.id}`);
     store._emitKernelsChanged();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lookup.mock.calls,
-        [String(editor.id)],
-      ),
-    );
+    globalThis.assertCalledWith(lookup, String(editor.id));
     assert.equal(editor.element.classList.contains("jupyter-kernel"), true);
     assert.equal(split.element.classList.contains("jupyter-kernel"), false);
     store.updateEditor(editor);

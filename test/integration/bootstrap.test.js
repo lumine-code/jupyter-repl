@@ -97,10 +97,7 @@ describe("jupyter-repl bootstrap", () => {
     store.runningKernels = [];
     currentKernel.mock.restore();
     const output = pack.mainModule.deserializeOutputPane();
-    assert.deepEqual(
-      configure.mock.calls.map((call) => call.arguments),
-      [[lumine.views]],
-    );
+    assert.deepEqual(globalThis.callArgs(configure), [[lumine.views]]);
     output.destroy();
     edge.dispose();
   });

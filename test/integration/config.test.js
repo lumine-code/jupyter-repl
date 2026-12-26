@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -63,11 +62,7 @@ describe("jupyter-repl gateways config", () => {
     Config.ensureGatewaysFile(Config.getGatewaysPath());
 
     assert.deepEqual(JSON.parse(fs.readFileSync(Config.getGatewaysPath(), "utf8")), legacy);
-    assert.ok(
-      lumine.config.unset.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["jupyter-repl.gateways"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.config.unset, "jupyter-repl.gateways");
   });
 
   it("reports an error and returns the default when gateways.json is broken", (t) => {

@@ -147,7 +147,7 @@ describe("cross-socket message order", () => {
     transport.deliverIdle();
 
     assert.equal(store.status, "ok");
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
     transport.destroy();
   });
 });
@@ -180,7 +180,7 @@ describe("settling in-flight executions", () => {
     assert.equal(errors()[0].evalue, "Kernel restarted");
     assert.deepEqual(statuses(), ["error"]);
     assert.equal(idles().length, 1);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
     assert.equal(transport.restarted, 1);
   });
 
@@ -212,7 +212,7 @@ describe("settling in-flight executions", () => {
 
     const restart = kernel.restart();
     assert.equal(transport.lifecycle, "ready");
-    assert.ok(errors().length === 0);
+    assert.equal(errors().length, 0);
     resolve();
     assert.equal(await restart, true);
     assert.equal(errors().length, 1);
@@ -222,8 +222,8 @@ describe("settling in-flight executions", () => {
   it("keeps an execution alive when middleware declines the restart", async () => {
     kernel.addMiddleware({ restart: () => false });
     assert.equal(await kernel.restart(), false);
-    assert.ok(transport.restarted === 0);
-    assert.ok(errors().length === 0);
+    assert.equal(transport.restarted, 0);
+    assert.equal(errors().length, 0);
 
     transport.deliverReply("ok", 1);
     transport.deliverIdle();
@@ -247,7 +247,7 @@ describe("settling in-flight executions", () => {
     assert.equal(reentrantShutdown, shutdown);
     assert.equal(await restart, false);
     await shutdown;
-    assert.ok(transport.restarted === 0);
+    assert.equal(transport.restarted, 0);
     assert.equal(transportShutdown.mock.callCount(), 1);
   });
 
@@ -288,7 +288,7 @@ describe("settling in-flight executions", () => {
     transport.deliverInput(1);
     transport.deliverReply("ok", 1);
     transport.deliverIdle();
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
     const settledCount = results.length;
 
     kernel.abortInFlight("Kernel restarted");
@@ -358,8 +358,8 @@ describe("settling in-flight watches", () => {
     deliverWatchReply();
     deliverWatchIdle();
 
-    assert.ok(kernel._inFlight.size === 0);
-    assert.ok(kernel._watchExecutionDepth === 0);
+    assert.equal(kernel._inFlight.size, 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
   });
 
   it("abortInFlight settles an outstanding watch", () => {
@@ -370,7 +370,7 @@ describe("settling in-flight watches", () => {
     assert.equal(errors.length, 1);
     assert.equal(errors[0].evalue, "Kernel restarted");
     assert.equal(idles.length, 1);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("a watch aborted between its reply and its idle still releases the hold", () => {
@@ -385,8 +385,8 @@ describe("settling in-flight watches", () => {
 
     kernel.abortInFlight("Kernel restarted");
 
-    assert.ok(kernel._watchExecutionDepth === 0);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("an aborted watch releases the refetch hold", (t) => {
@@ -396,7 +396,7 @@ describe("settling in-flight watches", () => {
     kernel.onDidBecomeIdle(() => refetches++);
 
     kernel.abortInFlight("Kernel restarted");
-    assert.ok(kernel._watchExecutionDepth === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
 
     // The next real idle refetches again instead of being held forever.
     transport.setExecutionState("busy");
@@ -428,7 +428,7 @@ describe("settling in-flight watches", () => {
       settled.some((r) => r.output_type === "status"),
       true,
     );
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("ignores watch messages that straggle in after an abort", () => {
@@ -439,7 +439,7 @@ describe("settling in-flight watches", () => {
     deliverWatchIdle();
 
     assert.equal(results.length, settledCount);
-    assert.ok(kernel._watchExecutionDepth === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
   });
 });
 
@@ -469,7 +469,7 @@ describe("the kernel-wide idle signal", () => {
     transport.setExecutionState("busy");
     transport.setExecutionState("idle");
 
-    assert.ok(refetches === 0);
+    assert.equal(refetches, 0);
     t.mock.timers.tick(Kernel.WATCH_REFETCH_DEBOUNCE_MS + 50);
     assert.equal(refetches, 1);
   });
@@ -484,7 +484,7 @@ describe("the kernel-wide idle signal", () => {
     transport.setExecutionState("busy");
     transport.setExecutionState("idle");
     t.mock.timers.tick(Kernel.WATCH_REFETCH_DEBOUNCE_MS + 50);
-    assert.ok(refetches === 0);
+    assert.equal(refetches, 0);
 
     // The watch completes; the next real idle refetches again.
     transport.watchOnResults(
@@ -586,7 +586,7 @@ describe("execution cleanup when callbacks or middleware fail", () => {
       () => kernel.execute("1", () => {}),
       (error) => error instanceof Error && error.message === "middleware failed",
     );
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("releases the watch hold when the transport throws while sending", (testContext) => {
@@ -598,8 +598,8 @@ describe("execution cleanup when callbacks or middleware fail", () => {
       () => kernel.executeWatch("x", () => {}),
       (error) => error instanceof Error && error.message === "send failed",
     );
-    assert.ok(kernel._watchExecutionDepth === 0);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("retires a finished execution even if its final callback throws", () => {
@@ -612,7 +612,7 @@ describe("execution cleanup when callbacks or middleware fail", () => {
       () => transport.deliverIdle(),
       (error) => error instanceof Error && error.message === "consumer failed",
     );
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("delivers terminal watch messages after a consumer rejects its abort error", (testContext) => {
@@ -637,8 +637,8 @@ describe("execution cleanup when callbacks or middleware fail", () => {
         execution_state: "idle",
       }),
     );
-    assert.ok(kernel._watchExecutionDepth === 0);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._watchExecutionDepth, 0);
+    assert.equal(kernel._inFlight.size, 0);
   });
 
   it("does not let one broken watch prevent the other panels from refetching", (testContext) => {
@@ -674,7 +674,7 @@ describe("execution cleanup when callbacks or middleware fail", () => {
     assert.doesNotThrow(() => transport.deliverIdle());
 
     assert.equal((await answer).success, false);
-    assert.ok(kernel._inFlight.size === 0);
+    assert.equal(kernel._inFlight.size, 0);
     assert.equal(lumine.notifications.addError.mock.callCount(), 1);
   });
 
@@ -740,7 +740,7 @@ describe("kernel input request lifetime", () => {
     kernel.restart();
     input.reply("late input");
     assert.equal(closed.mock.callCount(), 1);
-    assert.ok(kernel._inputRequests.size === 0);
+    assert.equal(kernel._inputRequests.size, 0);
     assert.equal(transport.inputReply.mock.callCount(), 0);
   });
   it("retires input when interruption finishes its execution", (testContext) => {
@@ -749,15 +749,12 @@ describe("kernel input request lifetime", () => {
     transport.deliverReply("error", 1);
     transport.deliverIdle();
     assert.equal(closed.mock.callCount(), 1);
-    assert.ok(kernel._inputRequests.size === 0);
+    assert.equal(kernel._inputRequests.size, 0);
   });
   it("sends an answer once and releases the input request", () => {
     input.reply("answer");
     input.reply("answer");
-    assert.deepEqual(
-      transport.inputReply.mock.calls.map((call) => call.arguments),
-      [["answer"]],
-    );
-    assert.ok(kernel._inputRequests.size === 0);
+    assert.deepEqual(globalThis.callArgs(transport.inputReply), [["answer"]]);
+    assert.equal(kernel._inputRequests.size, 0);
   });
 });

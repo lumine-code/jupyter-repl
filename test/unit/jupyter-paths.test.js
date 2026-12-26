@@ -1,15 +1,11 @@
-const { describe, beforeEach, it } = require("node:test");
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
 describe("Jupyter data paths across platforms", () => {
-  let source;
-
-  beforeEach(() => {
-    source = fs.readFileSync(path.join(__dirname, "../../lib/jupyter-paths.js"), "utf8");
-  });
+  const source = fs.readFileSync(path.join(__dirname, "../../lib/jupyter-paths.js"), "utf8");
 
   function pathsFor(platform, env = {}) {
     const nativePath = platform === "win32" ? path.win32 : path.posix;

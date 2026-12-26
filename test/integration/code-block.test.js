@@ -1,6 +1,5 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 let findCodeBlockAtRow, getCommentStartString;
 const pythonContext = { kernel: { language: "python" } };
 
@@ -80,7 +79,7 @@ describe("code block detection for multiline strings", () => {
     await open("doc.x('''abc''')\nprint(1)\n");
     const block = findCodeBlockAtRow(editor, 0, pythonContext);
     assert.equal(block.code, "doc.x('''abc''')");
-    assert.ok(block.row === 0);
+    assert.equal(block.row, 0);
   });
 
   it("uses double triple-quotes the same way", async () => {
@@ -143,12 +142,7 @@ describe("comment delimiter lookup", () => {
     };
 
     assert.equal(getCommentStartString(editor), "<!--");
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        getCommentDelimitersForBufferPosition.mock.calls,
-        [[3, 3]],
-      ),
-    );
+    globalThis.assertCalledWith(getCommentDelimitersForBufferPosition, [3, 3]);
   });
 });
 
@@ -240,7 +234,7 @@ describe("Python compound blocks without syntax-tree or fold support", () => {
     const block = findCodeBlockAtRow(editor, 0, { kernel: null });
 
     assert.equal(block.code, "if ready:");
-    assert.ok(block.row === 0);
+    assert.equal(block.row, 0);
     assert.equal(resolve.mock.callCount(), 0);
   });
 });

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("public kernel signal command context", () => {
   let store, AdapterKernelBinding, mainModule, requireCurrent, inputController;
   beforeEach(async (t) => {
@@ -47,21 +46,9 @@ describe("public kernel signal command context", () => {
     });
     assert.equal(binding.handleAdapterKernelCommand([], "interrupt-kernel", adapter), true);
     assert.equal(documents.getActiveAdapter.mock.callCount(), 0);
-    assert.ok(
-      documents.getAdapterKey.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [adapter]),
-      ),
-    );
-    assert.ok(
-      cancelTargets.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [adapter, kernel, "interrupted"]),
-      ),
-    );
-    assert.ok(
-      external.setExternalKernel.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [kernel, context]),
-      ),
-    );
+    globalThis.assertCalledWith(documents.getAdapterKey, adapter);
+    globalThis.assertCalledWith(cancelTargets, adapter, kernel, "interrupted");
+    globalThis.assertCalledWith(external.setExternalKernel, kernel, context);
     assert.equal(kernel.interrupt.mock.callCount(), 1);
   });
 
@@ -139,9 +126,7 @@ describe("public kernel signal command context", () => {
       await lumine.commands.dispatch(main.getElement(), `jupyter-repl:${command}`);
 
       if (command === "rename-remote-session") {
-        assert.ok(
-          rename.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [firstSession])),
-        );
+        globalThis.assertCalledWith(rename, firstSession);
         assert.equal(rename.mock.callCount(), 1);
       } else {
         assert.equal(firstSession.disconnect.mock.callCount(), 1);

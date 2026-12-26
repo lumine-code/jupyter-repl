@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { wrapSession } = require("../helpers/session");
 const os = require("node:os");
 const path = require("node:path");
@@ -87,12 +86,7 @@ describe("kernel source navigation through hyperclick", () => {
     store.kernel = { language: "python", executionState: "idle" };
     const lookup = t.mock.method(lumine.workspace, "getTextEditorsForPath");
     const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lookup.mock.calls,
-        [filename, { exact: true }],
-      ),
-    );
+    globalThis.assertCalledWith(lookup, filename, { exact: true });
     assert.equal(query.mock.calls[0].arguments[0], session);
     assert.deepEqual(suggestion.range, range());
     const latest = { ...source(), filename: path.join(__dirname, "rebound-target.py") };
@@ -344,7 +338,7 @@ describe("kernel source navigation through hyperclick", () => {
       signal: controller.signal,
     });
     await globalThis.conditionPromise(
-      () => fs.stat.mock.calls.map((call) => call.arguments).some(([file]) => file === filename),
+      () => globalThis.callArgs(fs.stat).some(([file]) => file === filename),
       "source file lookup",
     );
     controller.abort();
@@ -544,9 +538,7 @@ describe("kernel source navigation through hyperclick", () => {
     );
     assert.equal(await provider.getSuggestionForWord(editor, "alias", range()), undefined);
     assert.equal(
-      fs.stat.mock.calls
-        .map((call) => call.arguments)
-        .some(([targetPath]) => targetPath === filename),
+      globalThis.callArgs(fs.stat).some(([targetPath]) => targetPath === filename),
       false,
     );
   });
@@ -555,9 +547,7 @@ describe("kernel source navigation through hyperclick", () => {
     kernel.transport.session = {};
     assert.equal(await provider.getSuggestionForWord(editor, "alias", range()), undefined);
     assert.equal(
-      fs.stat.mock.calls
-        .map((call) => call.arguments)
-        .some(([targetPath]) => targetPath === filename),
+      globalThis.callArgs(fs.stat).some(([targetPath]) => targetPath === filename),
       false,
     );
   });

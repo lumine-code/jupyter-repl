@@ -182,7 +182,7 @@ describe("comm routing on the ZMQ transport", () => {
       assert.deepEqual(kernel.states, []);
     });
 
-    it("still routes ordinary output by session", async () => {
+    it("still routes ordinary output by session", () => {
       // The rule that comms escape is the one output still lives by.
       const store = outputStore();
       kernel.setLastOutputStore(store);

@@ -156,7 +156,7 @@ describe("MathJax package lifetime", () => {
   it("disposes a client first used by kernel-free output", async (t) => {
     const client = requirePackage("./lib/mathjax-client");
     t.mock.method(client, "disposeMathJax", () => {});
-    assert.ok(store.runningKernels.length === 0);
+    assert.equal(store.runningKernels.length, 0);
     await lumine.packages.deactivatePackage(PACKAGE_NAME);
     assert.ok(client.disposeMathJax.mock.callCount() > 0);
   });

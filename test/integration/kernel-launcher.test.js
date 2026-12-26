@@ -370,10 +370,7 @@ describe("kernel launcher", () => {
         settled = true;
       });
 
-      assert.deepEqual(
-        child.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
+      assert.deepEqual(globalThis.callArgs(child.kill), [["SIGKILL"]]);
       assert.equal(settled, false);
 
       child.exit(null, "SIGKILL");
@@ -391,19 +388,16 @@ describe("kernel launcher", () => {
         settled = true;
       });
 
-      assert.deepEqual(
-        spawnProcess.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(spawnProcess), [
         [
-          [
-            "taskkill",
-            ["/PID", "4321", "/T", "/F"],
-            {
-              windowsHide: true,
-              stdio: "ignore",
-            },
-          ],
+          "taskkill",
+          ["/PID", "4321", "/T", "/F"],
+          {
+            windowsHide: true,
+            stdio: "ignore",
+          },
         ],
-      );
+      ]);
       assert.equal(child.kill.mock.callCount(), 0);
 
       sweep.exitCode = 0;
@@ -434,10 +428,7 @@ describe("kernel launcher", () => {
       assert.equal(child.kill.mock.callCount(), 0);
       t.mock.timers.tick(PROCESS_TREE_EXIT_GRACE_MS);
       await termination;
-      assert.deepEqual(
-        child.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
+      assert.deepEqual(globalThis.callArgs(child.kill), [["SIGKILL"]]);
     });
 
     it("joins concurrent termination calls", async (t) => {
@@ -518,14 +509,8 @@ describe("kernel launcher", () => {
       t.mock.timers.tick(PROCESS_TREE_EXIT_GRACE_MS);
       await termination.catch(() => {});
 
-      assert.deepEqual(
-        sweep.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
-      assert.deepEqual(
-        child.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
+      assert.deepEqual(globalThis.callArgs(sweep.kill), [["SIGKILL"]]);
+      assert.deepEqual(globalThis.callArgs(child.kill), [["SIGKILL"]]);
       assert.ok(rejection?.message.includes("did not terminate"));
     });
 
@@ -545,7 +530,7 @@ describe("kernel launcher", () => {
       assert.equal(child.kill.mock.callCount(), 2);
       child.exit(null, "SIGKILL");
       await retry;
-      assert.ok(child.listenerCount("exit") === 0);
+      assert.equal(child.listenerCount("exit"), 0);
     });
 
     it("recognizes a late kernel exit without signalling the old PID again", async (t) => {
@@ -577,10 +562,7 @@ describe("kernel launcher", () => {
       sweep.emit("error", new Error("taskkill unavailable"));
       await termination;
 
-      assert.deepEqual(
-        child.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
+      assert.deepEqual(globalThis.callArgs(child.kill), [["SIGKILL"]]);
     });
 
     it("falls back when spawning taskkill throws synchronously", async (t) => {
@@ -594,10 +576,7 @@ describe("kernel launcher", () => {
       });
 
       await onPlatform("win32", () => killProcessTree(child));
-      assert.deepEqual(
-        child.kill.mock.calls.map((call) => call.arguments),
-        [["SIGKILL"]],
-      );
+      assert.deepEqual(globalThis.callArgs(child.kill), [["SIGKILL"]]);
     });
   });
 });

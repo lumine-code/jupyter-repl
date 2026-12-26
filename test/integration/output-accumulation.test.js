@@ -204,7 +204,7 @@ describe("stream output accumulation", () => {
     assert.equal(store.outputs[0]._id, 2);
     assert.ok(store.retainedBytes <= 1600);
     store.clear();
-    assert.ok(store.retainedBytes === 0);
+    assert.equal(store.retainedBytes, 0);
   });
 
   it("releases the payload of a stream that alone exceeds the dock budget", () => {
@@ -239,7 +239,7 @@ describe("notebook output normalization", () => {
     assert.equal(normalized.data["image/png"], "AABB");
     assert.equal(normalized.data["application/json"], array);
     assert.equal(normalized.data["application/vnd.example+json"], false);
-    assert.ok(normalized.data["application/vnd.example.json"] === 0);
+    assert.equal(normalized.data["application/vnd.example.json"], 0);
     assert.deepEqual(output.data["text/plain"], ["one\n", "two"]);
   });
 });

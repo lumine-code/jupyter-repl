@@ -44,10 +44,7 @@ describe("KernelManager kernel selection", () => {
       t.mock.method(editor, "lineTextForBufferRow");
       const selected = await manager.getKernelSpecForGrammar(editor.getGrammar(), editor);
       assert.equal(selected.name, "python3");
-      assert.deepEqual(
-        editor.lineTextForBufferRow.mock.calls.map((call) => call.arguments),
-        [[0]],
-      );
+      assert.deepEqual(globalThis.callArgs(editor.lineTextForBufferRow), [[0]]);
     } finally {
       editor.destroy();
     }

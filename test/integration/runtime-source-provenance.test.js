@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { Disposable, Emitter, TextBuffer } = require("lumine");
 
 describe("executed editor source provenance", () => {
@@ -70,30 +69,16 @@ describe("executed editor source provenance", () => {
     const link = context.resolveSourceFrame(kernel, frame());
     assert.ok(link);
     await link.open();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lumine.workspace.open.mock.calls,
-        [editor, { searchAllPanes: true }],
-      ),
+    globalThis.assertCalledWith(lumine.workspace.open, editor, { searchAllPanes: true });
+    globalThis.assertCalledWith(
+      editor.setSelectedBufferRange,
+      [
+        [1, 0],
+        [1, 0],
+      ],
+      { autoscroll: false },
     );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        editor.setSelectedBufferRange.mock.calls,
-        [
-          [
-            [1, 0],
-            [1, 0],
-          ],
-          { autoscroll: false },
-        ],
-      ),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        editor.scrollToBufferPosition.mock.calls,
-        [[1, 0], { mode: "zone" }],
-      ),
-    );
+    globalThis.assertCalledWith(editor.scrollToBufferPosition, [1, 0], { mode: "zone" });
   });
 
   it("accepts an explicit IPython execution count for modern temporary filenames", () => {

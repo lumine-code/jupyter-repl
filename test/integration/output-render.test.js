@@ -1,6 +1,5 @@
 const { describe, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const etch = require("@lumine-code/etch");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -492,12 +491,7 @@ describe("vega lifecycle", () => {
       const anchor = document.createElement("div");
       const spec = { mark: "point" };
       await embedVega(anchor, mediaType, spec);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          embedder.mock.calls,
-          [anchor, spec, { actions: false, ast: true, mode }],
-        ),
-      );
+      globalThis.assertCalledWith(embedder, anchor, spec, { actions: false, ast: true, mode });
     }
   });
 
@@ -679,7 +673,7 @@ describe("output history", () => {
     assert.equal(updates.mock.callCount(), 0);
 
     next.appendOutput({ output_type: "stream", name: "stdout", text: " fresh output" });
-    assert.ok(updates.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [component])));
+    globalThis.assertCalledWith(updates, component);
     etch.updateSync(component);
     assert.ok(component.element.textContent.includes("fresh output"));
   });

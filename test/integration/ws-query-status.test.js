@@ -169,7 +169,7 @@ describe("remote query status ownership", () => {
     remote.reply(record, { status: "ok", matches: ["print"], cursor_start: 0, cursor_end: 2 });
     state(record, "idle");
     assert.equal((await pending)[0].text, "print");
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
   });
 
   it("keeps exact query ownership after reply and observer disposal until trailing idle", async () => {
@@ -190,7 +190,7 @@ describe("remote query status ownership", () => {
     assert.equal(session.executionState, "busy");
     state(record, "idle");
     assert.equal(session.executionState, "busy");
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
     state(record, "idle", foreign);
     assert.equal(session.executionState, "idle");
   });
@@ -204,7 +204,7 @@ describe("remote query status ownership", () => {
     assert.equal(transport._queryRequests.size, 1);
     remote.reply(record, { status: "ok", matches: ["print"] });
     assert.equal((await handle.done).status, "ok");
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
     assert.equal(session.executionState, "idle");
   });
 
@@ -223,10 +223,10 @@ describe("remote query status ownership", () => {
     assert.equal((await handle.done).status, "ok");
     t.mock.timers.tick(1000);
     assert.equal(refetch.mock.callCount(), 0);
-    assert.ok(session.executionCount === 0);
+    assert.equal(session.executionCount, 0);
     assert.equal(session.lastExecutionTime, "No execution");
     assert.equal(session.executionStartTime, null);
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
     ownership.dispose();
   });
 
@@ -289,7 +289,7 @@ describe("remote query status ownership", () => {
     assert.equal(transport._queryRequests.size, WSKernel.MAX_QUERY_REQUESTS);
     remote.status = "restarting";
     remote.statusChanged.emit(remote, remote.status);
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
   });
 
   it("clears retained identities and settles pending observations on disconnect", async () => {
@@ -302,7 +302,7 @@ describe("remote query status ownership", () => {
     await Promise.resolve();
     assert.equal(transport._queryRequests.size, 1);
     remote.connectionStatusChanged.emit(remote, "disconnected");
-    assert.ok(transport._queryRequests.size === 0);
+    assert.equal(transport._queryRequests.size, 0);
     assert.equal((await handle.done).status, "unavailable");
     assert.equal(session.connectionState, "dead");
   });

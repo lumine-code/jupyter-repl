@@ -225,8 +225,8 @@ describe(
         const connectionFile = transport.connectionFile;
         await kernel.shutdownAndDestroy();
         await transport._killProcessTree(child);
-        assert.ok(kernel._inFlight.size === 0);
-        assert.ok(Object.keys(transport.executionCallbacks).length === 0);
+        assert.equal(kernel._inFlight.size, 0);
+        assert.equal(Object.keys(transport.executionCallbacks).length, 0);
         assert.equal(child.exitCode !== null || child.signalCode !== null, true);
         assert.equal(fs.existsSync(connectionFile), false);
         assert.equal(transport.shellSocket, null);

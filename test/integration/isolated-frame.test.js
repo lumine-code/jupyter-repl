@@ -298,8 +298,8 @@ describe("an isolated rich output", () => {
       () => Math.round(frame.refs.frame.getBoundingClientRect().height) === 48,
     );
     assert.ok(
-      received.mock.calls
-        .map((call) => call.arguments)
+      globalThis
+        .callArgs(received)
         .map(([data]) => data.type)
         .includes("lumine-output-resize"),
     );

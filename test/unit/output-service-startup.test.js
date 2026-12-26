@@ -10,14 +10,8 @@ describe("the output service bootstrap", () => {
   beforeEach((t) => {
     rendererLoads = 0;
     dataLoads = 0;
-    data = {
-      createOutputAccumulator: t.mock.fn(
-        (
-          (value) => () =>
-            value
-        )({ outputs: [] }),
-      ),
-    };
+    const accumulator = { outputs: [] };
+    data = { createOutputAccumulator: t.mock.fn(() => accumulator) };
     const accumulatorModule = { exports: {} };
     vm.runInNewContext(
       fs.readFileSync(path.join(__dirname, "../../lib/output-accumulator.js"), "utf8"),
@@ -62,21 +56,21 @@ describe("the output service bootstrap", () => {
   it("keeps a cold kernel availability query independent of the runtime and session wrappers", () => {
     const service = main.provideJupyterKernel();
     assert.equal(service.peekKernelState({ item: {} }), null);
-    assert.ok(rendererLoads === 0);
-    assert.ok(dataLoads === 0);
+    assert.equal(rendererLoads, 0);
+    assert.equal(dataLoads, 0);
   });
 
   it("connects the accumulator factory without loading data or renderer modules", () => {
     const service = main.provideJupyterOutput();
-    assert.equal(main.provideJupyterOutput() === service, true);
+    assert.equal(main.provideJupyterOutput(), service);
     assert.equal(service.createOutputAccumulator, factory);
     assert.equal("createOutputAccumulator" in service, true);
     assert.equal(
       Object.getOwnPropertyDescriptor(service, "createOutputAccumulator").value,
       factory,
     );
-    assert.ok(rendererLoads === 0);
-    assert.ok(dataLoads === 0);
+    assert.equal(rendererLoads, 0);
+    assert.equal(dataLoads, 0);
 
     const accumulator = service.createOutputAccumulator("initial");
     assert.deepEqual(
@@ -84,7 +78,7 @@ describe("the output service bootstrap", () => {
       [["initial"]],
     );
     assert.deepEqual(accumulator, { outputs: [] });
-    assert.ok(rendererLoads === 0);
+    assert.equal(rendererLoads, 0);
     assert.equal(dataLoads, 1);
   });
 
@@ -111,8 +105,8 @@ describe("the output service bootstrap", () => {
       () => Object.getOwnPropertyDescriptor(service, "createOutputAccumulator"),
       retired,
     );
-    assert.ok(rendererLoads === 0);
-    assert.ok(dataLoads === 0);
+    assert.equal(rendererLoads, 0);
+    assert.equal(dataLoads, 0);
   });
 });
 

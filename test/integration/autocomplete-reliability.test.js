@@ -85,17 +85,14 @@ describe("kernel autocomplete request lifetime", () => {
     assert.deepEqual(sent, [token]);
     replies.at(-1)({ matches: ["pré😀fix"], cursor_start: 0, cursor_end: 4 });
     assert.equal((await pending)[0].replacementPrefix, token);
-    assert.deepEqual(
-      read.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(read), [
       [
         [
-          [
-            [0, code.length - 256],
-            [0, code.length],
-          ],
+          [0, code.length - 256],
+          [0, code.length],
         ],
       ],
-    );
+    ]);
   });
 
   it("keeps a PHP variable's initial dollar sign at the edge of a read window", async () => {
