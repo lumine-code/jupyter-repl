@@ -12,13 +12,6 @@ function bareKernel(behaviour) {
   return new WSKernel("gateway", { display_name: "Python" }, null, { kernel: behaviour });
 }
 
-/** The rejection travels through .then and then .catch, so one tick is not enough. */
-async function flushMicrotasks() {
-  for (let i = 0; i < 5; i++) {
-    await Promise.resolve();
-  }
-}
-
 function rejecting(error) {
   return {
     requestComplete: () => Promise.reject(error),
@@ -32,7 +25,7 @@ describe("introspection over a websocket", () => {
     const seen = [];
 
     kernel.complete("np.a", (message, channel) => seen.push([message, channel]));
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(seen.length, 1);
     const [message, channel] = seen[0];
@@ -46,7 +39,7 @@ describe("introspection over a websocket", () => {
     const seen = [];
 
     kernel.inspect("np.array", 8, (message, channel) => seen.push([message, channel]));
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(seen.length, 1);
     assert.equal(seen[0][0].header.msg_type, "inspect_reply");
@@ -61,7 +54,7 @@ describe("introspection over a websocket", () => {
     kernel.complete("np.a", (received) => {
       message = received;
     });
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(message.header.msg_type, "complete_reply");
     assert.ok(message.parent_header.msg_id);
@@ -75,7 +68,7 @@ describe("introspection over a websocket", () => {
     const seen = [];
 
     kernel.complete("np.a", (message) => seen.push(message));
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.deepEqual(seen, [reply]);
   });
@@ -89,7 +82,7 @@ describe("introspection over a websocket", () => {
     assert.doesNotThrow(() =>
       kernel.complete("np.a", (message, channel) => seen.push([message, channel])),
     );
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(seen.length, 1);
     assert.equal(seen[0][1], "shell");
@@ -118,7 +111,7 @@ describe("introspection over a websocket", () => {
     const seen = [];
 
     kernel.complete("np.a", (message) => seen.push(message));
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.deepEqual(seen, []);
   });
@@ -144,7 +137,7 @@ describe("introspection over a websocket", () => {
       deliveries++;
       throw new Error("Broken consumer");
     });
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(deliveries, 1);
   });
 });

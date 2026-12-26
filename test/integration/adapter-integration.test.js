@@ -114,10 +114,6 @@ describe("notebook adapter kernel integration", () => {
     return kernel;
   }
 
-  async function flushPromises() {
-    for (let index = 0; index < 10; index++) await Promise.resolve();
-  }
-
   beforeEach(async () => {
     adapterIntegration = require("../../lib/adapter-integration");
     result = require("../../lib/result");
@@ -163,7 +159,7 @@ describe("notebook adapter kernel integration", () => {
     };
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.ok(manager.startKernel.mock.callCount() > 0);
     const args = manager.startKernel.mock.calls.at(-1).arguments;
@@ -193,7 +189,7 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(lumine.notifications, "addError", () => {});
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.ok(manager.startKernel.mock.callCount() > 0);
     assert.equal(manager.startKernel.mock.calls.at(-1).arguments[1].scopeName, "text.plain");
@@ -216,7 +212,7 @@ describe("notebook adapter kernel integration", () => {
     };
 
     assert.equal(adapterIntegration.startAdapterKernel(serviceFor(adapter), manager), true);
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.ok(manager.getAllKernelSpecs.mock.callCount() > 0);
     assert.equal(manager.startKernel.mock.callCount(), 0);
@@ -241,9 +237,9 @@ describe("notebook adapter kernel integration", () => {
     };
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     adapterIntegration.disposeAdapterIntegration();
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(manager.startKernel.mock.callCount(), 0);
     assert.deepEqual(owner.metadata, originalMetadata);
@@ -269,7 +265,7 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(lumine.notifications, "addError", () => {});
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.deepEqual(owner.metadata, originalMetadata);
     assert.equal(store.kernelMapping.has(adapter.getPath()), false);
@@ -506,7 +502,7 @@ describe("notebook adapter kernel integration", () => {
       getAllKernelSpecs: t.mock.fn(),
     };
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "all" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     assert.equal(execute.mock.calls.at(-1).arguments[0].kernel, kernel);
     assert.equal(manager.startKernel.mock.callCount(), 0);
     assert.equal(manager.getAllKernelSpecs.mock.callCount(), 0);
@@ -563,7 +559,7 @@ describe("notebook adapter kernel integration", () => {
     };
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(store.kernelMapping.has(adapter.getPath()), false);
     assert.ok(manager.startKernel.mock.callCount() > 0);
@@ -600,7 +596,7 @@ describe("notebook adapter kernel integration", () => {
     );
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(store.kernelMapping.get(adapter.getPath()), kernel);
     assert.ok(result.createResultAsync.mock.callCount() > 0);
@@ -833,11 +829,11 @@ describe("notebook adapter kernel integration", () => {
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     assert.equal(resolvers.length, 2);
 
     resolvers[0]({ status: "ok", success: true, durationMs: 1 });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     const replacement = fakeKernel(t, { name: "ir", display_name: "R", language: "R" });
     t.mock.method(lumine.notifications, "addWarning", () => {});
     await assert.deepEqual(
@@ -851,7 +847,7 @@ describe("notebook adapter kernel integration", () => {
     assert.ok(lumine.notifications.addWarning.mock.callCount() > 0);
 
     resolvers[1]({ status: "ok", success: true, durationMs: 1 });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
   });
 
   it("serializes kernel metadata commits for one notebook owner", async (t) => {
@@ -915,7 +911,7 @@ describe("notebook adapter kernel integration", () => {
     };
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     assert.equal(typeof onStarted, "function");
     adapterIntegration.disposeAdapterIntegration();
     const lateKernel = fakeKernel(t, adapter.getMetadata().kernelspec);
@@ -952,7 +948,7 @@ describe("notebook adapter kernel integration", () => {
     );
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "all", moveDown: true });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(adapter.getNextRunTarget.mock.calls.at(-1).arguments[0].id, "cell-1");
     globalThis.assertCalledWith(adapter.focusTarget, nextTarget);
@@ -977,10 +973,10 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(result, "createResultAsync", () => {});
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), manager, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     targets.splice(0, 1);
     await onStarted(fakeKernel(t, adapter.getMetadata().kernelspec));
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(result.createResultAsync.mock.callCount(), 0);
     assert.equal(adapter.finishTargetExecution.mock.callCount(), 0);
@@ -1005,11 +1001,11 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     const onResult = result.createResultAsync.mock.calls.at(-1).arguments[1].onResult;
     adapterIntegration.disposeAdapterIntegration();
     onResult({ output_type: "stream", name: "stdout", text: "late output" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(adapter.cancelTargetExecution.mock.callCount(), 0);
     assert.equal(adapter.finishTargetExecution.mock.callCount(), 0);
@@ -1027,11 +1023,11 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     const onResult = result.createResultAsync.mock.calls.at(-1).arguments[1].onResult;
     owner.destroy();
     onResult({ output_type: "stream", name: "stdout", text: "late output" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(adapter.finishTargetExecution.mock.callCount(), 0);
     assert.equal(adapter.appendTargetOutput.mock.callCount(), 0);
@@ -1048,11 +1044,11 @@ describe("notebook adapter kernel integration", () => {
     t.mock.method(result, "createResultAsync", globalThis.mockResult.value(new Promise(() => {})));
 
     adapterIntegration.runAdapterTargets(serviceFor(adapter), {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     const onResult = result.createResultAsync.mock.calls.at(-1).arguments[1].onResult;
     adapterIntegration.handleAdapterKernelCommand(serviceFor(adapter), "interrupt-kernel");
     onResult({ output_type: "stream", name: "stdout", text: "old execution output" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.ok(kernel.interrupt.mock.callCount() > 0);
     assert.equal(adapter.appendTargetOutput.mock.callCount(), 0);
@@ -1104,7 +1100,7 @@ describe("notebook adapter kernel integration", () => {
         {},
         { scope: "all", adapter: second.adapter },
       );
-      await flushPromises();
+      await globalThis.flushMicrotasks();
       const firstRequest = requests.get(firstEditor);
       const secondRequest = requests.get(secondEditor);
       kernel[method] = t.mock.fn(() => {
@@ -1123,7 +1119,7 @@ describe("notebook adapter kernel integration", () => {
       );
       firstRequest.resolve({ status: "ok", success: true });
       secondRequest.resolve({ status: "ok", success: true });
-      await flushPromises();
+      await globalThis.flushMicrotasks();
 
       const cancellation = first.adapter.cancelTargetExecution.mock.calls;
       assert.equal(cancellation.length, 1);

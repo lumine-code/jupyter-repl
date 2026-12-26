@@ -114,10 +114,6 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     if (!store.runningKernels.includes(kernel)) store.runningKernels.push(kernel);
   }
 
-  async function flushPromises() {
-    for (let index = 0; index < 20; index++) await Promise.resolve();
-  }
-
   beforeEach(async () => {
     integration = require("../../lib/adapter-integration");
     result = require("../../lib/result");
@@ -320,7 +316,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
             integration.runAdapterTargets(document.service, {}, { scope: "active" }),
             true,
           );
-          await flushPromises();
+          await globalThis.flushMicrotasks();
         }
 
         assert.equal(createResult.mock.callCount(), 0);
@@ -350,7 +346,7 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     });
 
     assert.equal(integration.runAdapterTargets(document.service, {}, { scope: "all" }), true);
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(result.createResultAsync.mock.callCount(), 1);
     assert.equal(document.adapter.beginTargetExecution.mock.callCount(), 1);
@@ -431,13 +427,13 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
     });
 
     integration.runAdapterTargets(document.service, {}, { scope: "active" });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
     assert.equal(result.createResultAsync.mock.callCount(), 1);
     assert.equal(document.adapter.getKernelOwner(), document.owner);
     executionOwner = other.owner;
     options.onResult({ output_type: "stream", name: "stdout", text: "wrong owner\n" });
     resolve({ status: "ok", success: true, durationMs: 1 });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.equal(refreshed.appendTargetOutput.mock.callCount(), 0);
     assert.equal(refreshed.finishTargetExecution.mock.callCount(), 0);

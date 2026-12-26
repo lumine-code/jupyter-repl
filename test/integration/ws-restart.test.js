@@ -126,10 +126,6 @@ function controlledGateway(t) {
   };
 }
 
-async function flushMicrotasks() {
-  for (let turn = 0; turn < 28; turn++) await Promise.resolve();
-}
-
 describe("WebSocket kernel restart", () => {
   let gateway, transport, remote, probes, session;
 
@@ -141,7 +137,7 @@ describe("WebSocket kernel restart", () => {
 
   afterEach(async () => {
     transport.destroy();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
   });
 
   it("coalesces restarts and opens readiness for the fresh client only after its probe", async (t) => {
@@ -156,7 +152,7 @@ describe("WebSocket kernel restart", () => {
 
     const first = transport.restart();
     assert.equal(transport.restart(), first);
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(transport.lifecycle, "restarting");
     assert.equal(transport.executionCount, 0);
     assert.equal(transport.lastExecutionTime, "No execution");
@@ -222,7 +218,7 @@ describe("WebSocket kernel restart", () => {
     remote.setStatus("restarting");
     remote.setStatus("autorestarting");
     remote.setConnectionStatus("connecting");
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(probes.length, 0);
     assert.equal(future.dispose.mock.callCount(), 1);
     assert.deepEqual(resultsWhenReset, [
@@ -231,7 +227,7 @@ describe("WebSocket kernel restart", () => {
     const restarted = transport.restart();
     remote.setConnectionStatus("connected");
     remote.setStatus("idle");
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(probes.length, 1);
     assert.equal(transport.lifecycle, "restarting");
     assert.equal(gateway.restart.mock.callCount(), 0);
@@ -245,7 +241,7 @@ describe("WebSocket kernel restart", () => {
     const claim = transport.registerCommTarget("test", joined);
     const previous = remote.targets.get("test");
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     probes[0].reply();
     assert.equal(await restarted, true);
 
@@ -263,15 +259,15 @@ describe("WebSocket kernel restart", () => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: Date.now() });
 
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     t.mock.timers.tick(WSKernel.PROBE_TIMEOUT_MS);
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(probes.length, 2);
     assert.equal(probes[0].dispose.mock.callCount(), 1);
     assert.notEqual(probes[0].message.header.msg_id, probes[1].message.header.msg_id);
 
     probes[0].reply();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(transport.lifecycle, "restarting");
     probes[1].reply();
     assert.equal(await restarted, true);
@@ -279,12 +275,12 @@ describe("WebSocket kernel restart", () => {
 
   it("requires a new proof after the provisional WebSocket reconnects", async () => {
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const replacement = transport.session.kernel;
     replacement.setConnectionStatus("connecting");
     replacement.setConnectionStatus("connected");
     probes[0].reply();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(transport.lifecycle, "restarting");
     assert.equal(probes.length, 2);
@@ -301,9 +297,9 @@ describe("WebSocket kernel restart", () => {
       transport.session.kernel.setConnectionStatus("connected");
     });
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     probes[0].reply();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
 
     assert.equal(transport.lifecycle, "restarting");
     assert.equal(probes.length, 2);
@@ -317,11 +313,11 @@ describe("WebSocket kernel restart", () => {
     const reset = t.mock.fn();
     transport.onDidResetComms(reset);
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const first = transport.session;
     for (let turn = 0; turn < WSKernel.MAX_PROBES_BEFORE_REATTACH; turn++) {
       t.mock.timers.tick(WSKernel.PROBE_TIMEOUT_MS);
-      await flushMicrotasks();
+      await globalThis.flushMicrotasks();
     }
     assert.equal(first.dispose.mock.callCount(), 1);
     assert.notEqual(transport.session.kernel.clientId, first.kernel.clientId);
@@ -332,7 +328,7 @@ describe("WebSocket kernel restart", () => {
     probes[0].reply();
     for (let turn = 0; turn < WSKernel.MAX_PROBES_BEFORE_REATTACH; turn++) {
       t.mock.timers.tick(WSKernel.PROBE_TIMEOUT_MS);
-      await flushMicrotasks();
+      await globalThis.flushMicrotasks();
     }
     assert.equal(gateway.manager.connectTo.mock.callCount(), 2);
     assert.equal(transport.lifecycle, "restarting");
@@ -350,14 +346,14 @@ describe("WebSocket kernel restart", () => {
     });
 
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     t.mock.timers.tick(WSKernel.PROBE_TIMEOUT_MS * (WSKernel.MAX_PROBES_BEFORE_REATTACH + 1));
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(gateway.manager.connectTo.mock.callCount(), 1);
     assert.deepEqual(probes, []);
 
     transport.session.kernel.setConnectionStatus("connected");
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     probes.at(-1).reply();
     assert.equal(await restarted, true);
   });
@@ -366,13 +362,13 @@ describe("WebSocket kernel restart", () => {
     const reset = t.mock.fn();
     transport.onDidResetComms(reset);
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     transport.session.kernel.setConnectionStatus("disconnected");
 
     assert.equal(await restarted, false);
     assert.equal(probes[0].dispose.mock.callCount(), 1);
     probes[0].reply();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(transport.lifecycle, "dead");
     assert.equal(reset.mock.callCount(), 1);
   });
@@ -386,7 +382,7 @@ describe("WebSocket kernel restart", () => {
     const lost = t.mock.fn();
     transport.onDidLoseKernel(lost);
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const request = gateway.restart.mock.calls.at(0).arguments[0];
     assert.equal(new URL(request.url).pathname, "/api/kernels/remote-kernel/restart");
     assert.equal(request.signal.aborted, false);
@@ -409,7 +405,7 @@ describe("WebSocket kernel restart", () => {
     assert.equal(lumine.notifications.addError.mock.callCount(), 1);
 
     pending.resolve({ status: 200, json: async () => gateway.model.kernel });
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(gateway.manager.connectTo.mock.callCount(), 0);
     assert.equal(transport.lifecycle, "dead");
   });
@@ -419,7 +415,7 @@ describe("WebSocket kernel restart", () => {
 
     t.mock.method(lumine.notifications, "addError", () => {});
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const replacement = transport.session;
     t.mock.timers.tick(WSKernel.RESTART_TIMEOUT_MS);
     assert.equal(await restarted, false);
@@ -429,7 +425,7 @@ describe("WebSocket kernel restart", () => {
     assert.equal(replacement.dispose.mock.callCount(), 0);
 
     const retry = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(gateway.restart.mock.callCount(), 2);
     assert.equal(gateway.sessions.length, 3);
     probes[1].reply();
@@ -454,7 +450,7 @@ describe("WebSocket kernel restart", () => {
     const lost = t.mock.fn();
     transport.onDidLoseKernel(lost);
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const replacement = transport.session;
     replacement.kernel = {};
     replacement.kernelChanged.emit(replacement, {});
@@ -469,7 +465,7 @@ describe("WebSocket kernel restart", () => {
   it("can shut down the remote session while the REST restart is pending", async () => {
     gateway.restart.mock.mockImplementation(globalThis.mockResult.value(new Promise(() => {})));
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     await transport.shutdown();
     assert.equal(await restarted, false);
     assert.equal(gateway.restart.mock.calls.at(0).arguments[0].signal.aborted, true);
@@ -491,14 +487,14 @@ describe("WebSocket kernel restart", () => {
 
   it("cancels pending readiness when the session is destroyed", async () => {
     const restarted = transport.restart();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     const replacement = transport.session;
     transport.destroy();
     assert.equal(await restarted, false);
     assert.equal(probes[0].dispose.mock.callCount(), 1);
     assert.equal(replacement.dispose.mock.callCount(), 1);
     probes[0].reply();
-    await flushMicrotasks();
+    await globalThis.flushMicrotasks();
     assert.equal(transport.lifecycle, "dead");
   });
 });

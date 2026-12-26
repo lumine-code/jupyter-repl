@@ -35,13 +35,9 @@ describe("existing kernel picker", () => {
     store.runningKernels = [];
   });
 
-  async function flushPromises() {
-    for (let index = 0; index < 10; index++) await Promise.resolve();
-  }
-
   it("offers every running kernel to a notebook adapter", async () => {
     picker.toggle({ adapter: {}, grammar: { name: "Python", scopeName: "source.python" } });
-    await flushPromises();
+    await globalThis.flushMicrotasks();
 
     assert.deepEqual(picker.selectList.getItems(), store.runningKernels);
   });
