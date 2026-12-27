@@ -67,8 +67,11 @@ describe("kernel source navigation through hyperclick", () => {
 
   it("uses the pointed editor's existing kernel and opens a freshly resolved source", async (t) => {
     store.kernel = { language: "python", executionState: "idle" };
+    lumine.config.set("jupyter-repl.maxExecutionSize", 1);
+    const analyze = t.mock.method(editor, "analyzeSyntax");
     const lookup = t.mock.method(lumine.workspace, "getTextEditorsForPath");
     const suggestion = await provider.getSuggestionForWord(editor, "alias", range());
+    assert.equal(analyze.mock.calls[0].arguments[2].maxSourceUnits, 1024 * 1024);
     globalThis.assertCalledWith(lookup, filename, { exact: true });
     assert.equal(query.mock.calls[0].arguments[0], session);
     assert.deepEqual(suggestion.range, range());

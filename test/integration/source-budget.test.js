@@ -6,6 +6,59 @@ describe("Jupyter source budgets", () => {
     budget = require("../../lib/source-budget");
   });
 
+  it("captures the current execution limit for individual and streamed worker requests", async (t) => {
+    const manager = require("../../lib/code-manager");
+    const editor = {
+      getBuffer: () => ({ getLanguageMode: () => ({ asynchronousSyntax: true }) }),
+      getTabLength: () => 4,
+      analyzeSyntax: t.mock.fn(async () => ({ count: 0 })),
+    };
+    const options = { kernel: null, cellsService: null };
+    lumine.config.set("jupyter-repl.maxExecutionSize", 1);
+    await manager.findCodeBlockAtRow(editor, 0, options);
+    lumine.config.set("jupyter-repl.maxExecutionSize", 2);
+    await manager.findCodeBlocksInRange(editor, 0, 3, options);
+    assert.deepEqual(
+      editor.analyzeSyntax.mock.calls.map(({ arguments: [, method, params] }) => [
+        method,
+        params.maxSourceUnits,
+      ]),
+      [
+        ["block", 1024 * 1024],
+        ["range", 2 * 1024 * 1024],
+      ],
+    );
+  });
+
+  it("honours each worker request's limit before reading a selection or a line", (t) => {
+    const { TextBuffer } = require("lumine");
+    const { block } = require("../../lib/source-analysis/block-analysis");
+    const { expression } = require("../../lib/source-analysis/hyperclick");
+    const buffer = new TextBuffer({ text: "value" });
+    t.after(() => buffer.destroy());
+    const context = {
+      getBuffer: () => buffer,
+      getTextInBufferRange: t.mock.fn(() => "value"),
+      lineTextForBufferRow: t.mock.fn(() => "value"),
+    };
+    const request = {
+      method: "findCodeBlock",
+      cursor: [0, 5],
+      range: [
+        [0, 0],
+        [0, 5],
+      ],
+      maxSourceUnits: 4,
+    };
+    const tooLarge = { code: "ERR_JUPYTER_SOURCE_LIMIT", limit: 4, length: 5 };
+    assert.throws(() => block(context, request), tooLarge);
+    assert.throws(() => expression(context, request), tooLarge);
+    assert.equal(context.getTextInBufferRange.mock.callCount(), 0);
+    assert.equal(context.lineTextForBufferRow.mock.callCount(), 0);
+    assert.equal(block(context, { ...request, maxSourceUnits: 5 }).code, "value");
+    assert.equal(expression(context, { ...request, maxSourceUnits: 5 }), "value");
+  });
+
   it("checks adapter snapshot length before requesting its legacy string", (testContext) => {
     const source = {
       length: 512 * 1024 * 1024,
