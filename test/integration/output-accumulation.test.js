@@ -1,7 +1,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { reduceOutputs, normalizeOutput } = require("../../lib/output-utils");
-const { escapeCarriageReturn } = require("../../lib/ansi-utils");
+const { reduceOutputs, normalizeOutput } = require("../../lib/output/output-utils");
+const { escapeCarriageReturn } = require("../../lib/output/ansi-utils");
 const OutputStore = require("../../lib/store/output");
 
 // Stream output arrives in as many pieces as the kernel and the socket happen to
@@ -79,7 +79,10 @@ describe("stream output accumulation", () => {
 
   it("keeps rich payload identity and source context on each store's own record", () => {
     const OutputStore = require("../../lib/store/output");
-    const { captureExecution, renderOptionsForOutput } = require("../../lib/traceback-context");
+    const {
+      captureExecution,
+      renderOptionsForOutput,
+    } = require("../../lib/traceback/traceback-context");
     const kernel = {};
     const output = Object.freeze({
       output_type: "display_data",

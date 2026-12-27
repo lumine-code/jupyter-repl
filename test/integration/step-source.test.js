@@ -15,7 +15,7 @@ describe("stepping through IPython cells", () => {
       path.resolve(__dirname, "../../../jupyter-cells"),
     );
     cells = provider.mainModule.provideJupyterCells();
-    source = require("../../lib/run-source");
+    source = require("../../lib/execution/run-source");
     editor = await lumine.workspace.open();
     lumine.grammars.assignLanguageMode(editor.getBuffer(), "source.python.ipy");
     await editor.getBuffer().getLanguageMode().ready;

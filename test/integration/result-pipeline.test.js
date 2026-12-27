@@ -7,7 +7,7 @@ describe("the shared result pipeline", () => {
   beforeEach(async (t) => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     const OutputStore = require("../../lib/store/output");
     const MarkerStore = require("../../lib/store/markers");
     previousDefault = lumine.config.get("jupyter-repl.outputAreaDefault");
@@ -197,7 +197,7 @@ describe("the shared result pipeline", () => {
     });
 
     it(`${method} preserves the producing kernel and traceback source on copied outputs`, async () => {
-      const { renderOptionsForOutput } = require("../../lib/traceback-context");
+      const { renderOptionsForOutput } = require("../../lib/traceback/traceback-context");
       const completion = result[method](
         { editor, markers, kernel },
         { code: "value()", row: 0, cellType: "code" },

@@ -123,7 +123,7 @@ describe("what activation is allowed to load", () => {
     };
 
     const seen = new Set();
-    const queue = [path.join(libRoot, "main.js"), path.join(libRoot, "output-service.js")];
+    const queue = [path.join(libRoot, "main.js"), path.join(libRoot, "output/output-service.js")];
     const offences = [];
 
     while (queue.length > 0) {

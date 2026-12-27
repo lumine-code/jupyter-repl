@@ -85,7 +85,7 @@ describe("kernel commands picker command", () => {
     };
     await lumine.workspace.open(item);
     store.updateActivePaneItem(item);
-    const launcher = require("../../lib/launch-jupyter");
+    const launcher = require("../../lib/kernels/launch-jupyter");
     const open = t.mock.method(launcher, "openJupyterConsole", () => {});
     const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
 

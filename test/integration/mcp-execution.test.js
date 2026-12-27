@@ -25,7 +25,7 @@ describe("Jupyter MCP execution receipts", () => {
   let adapter;
   let resets;
   beforeEach((t) => {
-    const module = require("../../lib/mcp-execution");
+    const module = require("../../lib/execution/mcp-execution");
     Runtime = module.McpExecutionRuntime;
     ledger = module.createLedger();
     sends = [];
@@ -539,7 +539,7 @@ describe("Jupyter MCP provider lifecycle", () => {
     await lumine.packages.unloadPackage("jupyter-repl");
     await lumine.packages.activatePackage("jupyter-repl");
     const replacement = makeKernel();
-    const { McpExecutionRuntime, createLedger } = require("../../lib/mcp-execution");
+    const { McpExecutionRuntime, createLedger } = require("../../lib/execution/mcp-execution");
     const runtime = new McpExecutionRuntime(
       { getStore: () => ({ runningKernels: [replacement] }) },
       createLedger(),
@@ -564,7 +564,7 @@ describe("Jupyter MCP provider lifecycle", () => {
 
 describe("MCP uses the normal kernel output pipeline", () => {
   it("logs the same outputs and waits for both shell reply and idle", async (t) => {
-    const { createKernelResultAsync } = require("../../lib/result");
+    const { createKernelResultAsync } = require("../../lib/output/result");
     const OutputStore = require("../../lib/store/output");
     t.mock.method(lumine.workspace, "open", globalThis.mockResult.value(Promise.resolve(null)));
     const kernel = {

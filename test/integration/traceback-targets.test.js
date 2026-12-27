@@ -9,7 +9,7 @@ describe("traceback DOM target registrations", () => {
   let registrations;
 
   beforeEach(() => {
-    targets = require("../../lib/traceback-targets");
+    targets = require("../../lib/traceback/traceback-targets");
     host = document.createElement("div");
     host.className = "structured-traceback";
     span = document.createElement("span");

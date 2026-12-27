@@ -10,7 +10,7 @@ describe("MCP typed execution outcomes", () => {
     ["timeout", "execution_observation_timeout", true],
   ]) {
     it(`preserves ${status} when no error output was observed`, async () => {
-      const { McpExecutionRuntime, createLedger } = require("../../lib/mcp-execution");
+      const { McpExecutionRuntime, createLedger } = require("../../lib/execution/mcp-execution");
       const kernel = { id: "typed-kernel", executionState: "idle" };
       const runtime = new McpExecutionRuntime(
         {

@@ -4,7 +4,7 @@ describe("ANSI output theme colors", () => {
   let etch, ansiNodes, host;
   beforeEach(() => {
     etch = require("@lumine-code/etch");
-    ({ ansiNodes } = require("../../lib/ansi-utils"));
+    ({ ansiNodes } = require("../../lib/output/ansi-utils"));
   });
   afterEach(() => {
     if (host) {

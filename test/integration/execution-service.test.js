@@ -24,7 +24,7 @@ describe("the explicit jupyter.execution service", () => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
     main = require(path.join(__dirname, "../..", manifest.main));
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     store = require("../../lib/store");
     previousEditor = store.editor;
     previousActivePaneItem = store.activePaneItem;
@@ -358,7 +358,7 @@ describe("the explicit jupyter.execution service", () => {
     };
     adapters.push(resolver);
     const targets = [{ id: "original", source: "original()" }];
-    const integration = require("../../lib/adapter-integration");
+    const integration = require("../../lib/adapters/adapter-integration");
     t.mock.method(integration, "getKernelForAdapter", () => null);
     const run = t.mock.method(integration, "runAdapterTargets", (_services, _manager, request) => {
       request.onComplete({ status: "ok" });
@@ -380,7 +380,7 @@ describe("the explicit jupyter.execution service", () => {
 
   it("imports saved outputs through the output service and the explicit editor's marker store", (t) => {
     const imported = t.mock.method(result, "importResult", () => {});
-    require("../../lib/output-service").outputService.importOutputs(editor, {
+    require("../../lib/output/output-service").outputService.importOutputs(editor, {
       outputs: [{ output_type: "stream" }],
       row: 1,
     });
@@ -416,7 +416,7 @@ describe("the explicit jupyter.execution service", () => {
       },
     };
     adapters.push({ getAdapterForItem: (candidate) => (candidate === item ? adapter : null) });
-    const integration = require("../../lib/adapter-integration");
+    const integration = require("../../lib/adapters/adapter-integration");
     integration.activateAdapterIntegration();
     store.kernelMapping.set(notebookPath, fakeKernel);
     try {

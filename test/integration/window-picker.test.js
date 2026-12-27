@@ -13,8 +13,8 @@ describe("concurrent kernel pickers in editor windows", () => {
     await lumine.workspace.discardEditorWindows();
   });
   it("keeps local kernel choices bound to each initiating editor", async (t) => {
-    const { KernelManager } = require("../../lib/kernel-manager");
-    const KernelPicker = require("../../lib/kernel-picker");
+    const { KernelManager } = require("../../lib/kernels/kernel-manager");
+    const KernelPicker = require("../../lib/kernels/kernel-picker");
     const workspace = lumine.workspace;
     const first = await workspace.open();
     const extra = await workspace.openEditorWindow({ show: false });

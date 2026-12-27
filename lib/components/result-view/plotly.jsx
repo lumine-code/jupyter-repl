@@ -13,7 +13,7 @@
 const etch = require("@lumine-code/etch");
 const { deserialize, serialize } = require("node:v8");
 
-const runtime = require("../../plotly-loader");
+const runtime = require("../../output/plotly-loader");
 const htmlFigures = new WeakMap();
 
 const CLOSING_DELIMITER = { "(": ")", "[": "]", "{": "}" };

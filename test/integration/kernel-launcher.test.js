@@ -14,7 +14,7 @@ const {
   launchSpec,
   launchSpecFromConnectionInfo,
   writeConnectionFile,
-} = require("../../lib/kernel-launcher");
+} = require("../../lib/kernels/kernel-launcher");
 
 // Kernel launching used to come from nteract's `spawnteract`, abandoned in
 // 2020. These specs pin the parts of its contract this package relies on: the

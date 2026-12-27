@@ -1,15 +1,15 @@
 const { beforeEach, describe, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-let { LumineWidgetManager, staticManagerFor } = require("../../lib/widget-manager");
-let registry = require("../../lib/widget-registry");
+let { LumineWidgetManager, staticManagerFor } = require("../../lib/widgets/widget-manager");
+let registry = require("../../lib/widgets/widget-registry");
 let Kernel = require("../../lib/kernel");
-let registryModule = require("../../lib/widget-registry");
+let registryModule = require("../../lib/widgets/widget-registry");
 
 beforeEach(() => {
-  ({ LumineWidgetManager, staticManagerFor } = require("../../lib/widget-manager"));
-  registry = require("../../lib/widget-registry");
+  ({ LumineWidgetManager, staticManagerFor } = require("../../lib/widgets/widget-manager"));
+  registry = require("../../lib/widgets/widget-registry");
   Kernel = require("../../lib/kernel");
-  registryModule = require("../../lib/widget-registry");
+  registryModule = require("../../lib/widgets/widget-registry");
 });
 
 // The manager is the only thing that loads the widget bundle, and the only
@@ -299,7 +299,7 @@ describe("the widget manager", () => {
   describe("a reset", () => {
     for (const teardown of ["disconnect", "reset"]) {
       it(`disposes models locally on ${teardown} without closing the kernel comm`, async (t) => {
-        const { Comm } = require("../../lib/comm");
+        const { Comm } = require("../../lib/transport/comm");
         const send = t.mock.fn(() => "message-id");
         const comm = new Comm("live", "jupyter.widget", { send, unregister() {} });
         const model = await manager.new_model({
@@ -324,7 +324,7 @@ describe("the widget manager", () => {
 
     for (const nextId of ["same-id", "new-id"]) {
       it(`keeps ${nextId} when an old async model finishes after replacement comms open`, async (t) => {
-        const { CommRegistry } = require("../../lib/comm");
+        const { CommRegistry } = require("../../lib/transport/comm");
         const comms = new CommRegistry({ send: () => "message-id" });
         comms.registerTarget("jupyter.widget", (comm, message) =>
           manager.handleCommOpen(comm, message),

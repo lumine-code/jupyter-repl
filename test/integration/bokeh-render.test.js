@@ -13,7 +13,7 @@ describe("isolated Bokeh and Panel output", () => {
     ({ Emitter } = require("lumine"));
     Session = require("../../lib/plugin-api/jupyter-kernel");
     ({ renderDisplay, MEDIA_RENDERERS } = require("../../lib/components/result-view/display"));
-    ({ captureExecution } = require("../../lib/traceback-context"));
+    ({ captureExecution } = require("../../lib/traceback/traceback-context"));
     ({
       BokehView,
       BOKEH_LOAD,

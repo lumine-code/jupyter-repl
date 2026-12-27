@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const WSKernel = require("../../lib/ws-kernel");
+const WSKernel = require("../../lib/transport/ws-kernel");
 
 // JupyterLab rejects an outstanding request rather than answering it whenever
 // the session is disposed, the kernel restarts, or the gateway errors — it

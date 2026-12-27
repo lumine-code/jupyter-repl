@@ -61,7 +61,7 @@ describe("adapter command ownership", () => {
   const shim = (scope) => scope.services()[0];
 
   beforeEach((t) => {
-    ({ captureCommandAdapter: capture } = require("../../lib/adapter-command-context"));
+    ({ captureCommandAdapter: capture } = require("../../lib/adapters/adapter-command-context"));
     allTargets = t.mock.fn();
     panes = [pane("a"), pane("b")];
     activePane = panes[1];

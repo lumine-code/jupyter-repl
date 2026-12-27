@@ -50,7 +50,7 @@ describe("the persistent MathJax worker client", () => {
   let MathJaxClient, client, createWorker, workers;
 
   beforeEach((t) => {
-    ({ MathJaxClient } = requireCurrent("./lib/mathjax-client"));
+    ({ MathJaxClient } = requireCurrent("./lib/output/mathjax-client"));
     workers = [];
     createWorker = t.mock.fn(() => {
       const worker = new FakeWorker();

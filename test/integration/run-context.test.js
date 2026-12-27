@@ -12,7 +12,7 @@ describe("run command context", () => {
     const pack = await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     main = pack.mainModule;
     store = require("../../lib/store");
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     first = await lumine.workspace.open();
     first.setText("first()\nnext()\nlast()");
     first.setCursorBufferPosition([0, 0]);
@@ -330,7 +330,7 @@ describe("run command context", () => {
         }),
     });
     const start = t.mock.method(
-      require("../../lib/kernel-manager").KernelManager.prototype,
+      require("../../lib/kernels/kernel-manager").KernelManager.prototype,
       "startKernelFor",
       () => {},
     );

@@ -1,9 +1,9 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable } = require("lumine");
-const { OUTPUT_AREA_URI } = require("../output-dock");
+const { OUTPUT_AREA_URI } = require("../output/output-dock");
 const { renderEmptyMessage } = require("./empty-message");
-const { getOutputPlainText } = require("../output-utils");
+const { getOutputPlainText } = require("../output/output-utils");
 
 class OutputLoading {
   element = lumine.views.createDockLoadingView({ icon: "code", message: "Waiting for output…" });

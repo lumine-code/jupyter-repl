@@ -20,7 +20,7 @@ describe("public kernel signal command context", () => {
     await lumine.packages.activatePackage("jupyter-repl");
     inputController = createInput.mock.calls.at(-1).result;
     store = requireCurrent("./lib/store");
-    AdapterKernelBinding = requireCurrent("./lib/adapter-kernel-binding");
+    AdapterKernelBinding = requireCurrent("./lib/adapters/adapter-kernel-binding");
   });
   afterEach(async () => {
     await lumine.workspace.discardEditorWindows();
@@ -162,7 +162,11 @@ describe("public kernel signal command context", () => {
       store.updateActivePaneItem(otherItem);
       const terminal = mainModule.consumeTerminal({});
       const spawn = mainModule.consumeTerminalSpawn({});
-      const launch = t.mock.method(requireCurrent("./lib/launch-jupyter"), method, async () => {});
+      const launch = t.mock.method(
+        requireCurrent("./lib/kernels/launch-jupyter"),
+        method,
+        async () => {},
+      );
       try {
         await lumine.commands.dispatch(main.getElement(), `jupyter-repl:${command}`);
         const args = launch.mock.calls.at(-1).arguments;

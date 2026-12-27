@@ -2,10 +2,10 @@
 const etch = require("@lumine-code/etch");
 const fs = require("fs");
 const path = require("path");
-const { ansiNodes, truncateOutput } = require("../../ansi-utils");
-const { parseTraceback } = require("../../traceback");
-const { resolverForOutput } = require("../../traceback-context");
-const { registerTarget } = require("../../traceback-targets");
+const { ansiNodes, truncateOutput } = require("../../output/ansi-utils");
+const { parseTraceback } = require("../../traceback/traceback");
+const { resolverForOutput } = require("../../traceback/traceback-context");
+const { registerTarget } = require("../../traceback/traceback-targets");
 
 function tracebackText(output) {
   return Array.isArray(output?.traceback) ? output.traceback.join("\n") : "";

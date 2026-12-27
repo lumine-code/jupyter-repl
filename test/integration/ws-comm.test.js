@@ -1,6 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const WSKernel = require("../../lib/ws-kernel");
+const WSKernel = require("../../lib/transport/ws-kernel");
 
 // Comms on a remote kernel are delegated to @jupyterlab/services rather than
 // reimplemented: KernelConnection dispatches them before it emits iopubMessage

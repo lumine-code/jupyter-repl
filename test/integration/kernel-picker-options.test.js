@@ -1,6 +1,6 @@
 const { describe, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const KernelPicker = require("../../lib/kernel-picker");
+const KernelPicker = require("../../lib/kernels/kernel-picker");
 /* global conditionPromise */
 
 describe("KernelPicker capabilities", () => {

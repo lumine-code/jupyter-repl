@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 // a user tries to start a kernel.
 describe("kernel module wiring", () => {
   it("loads the kernel manager against the local kernelspecs module", () => {
-    const { KernelManager } = require("../../lib/kernel-manager");
+    const { KernelManager } = require("../../lib/kernels/kernel-manager");
     assert.equal(typeof KernelManager, "function");
     assert.equal(typeof new KernelManager().update, "function");
   });
@@ -18,7 +18,7 @@ describe("kernel module wiring", () => {
   });
 
   it("exposes the launcher functions the transport imports by name", () => {
-    const launcher = require("../../lib/kernel-launcher");
+    const launcher = require("../../lib/kernels/kernel-launcher");
     assert.equal(typeof launcher.launchSpec, "function");
     assert.equal(typeof launcher.launchSpecFromConnectionInfo, "function");
   });

@@ -1,6 +1,6 @@
 const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const RequestHandle = require("../../lib/request-handle");
+const RequestHandle = require("../../lib/execution/request-handle");
 const { retireRequest } = RequestHandle;
 const { Emitter, CompositeDisposable, Disposable } = require("lumine");
 const { execFileSync } = require("node:child_process");
@@ -12,7 +12,7 @@ const {
   queryRuntimeSource,
   buildSourceQuery,
   MAX_STDOUT_BYTES,
-} = require("../../lib/runtime-source");
+} = require("../../lib/execution/runtime-source");
 
 function kernel() {
   const events = new Emitter();

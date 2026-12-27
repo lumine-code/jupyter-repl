@@ -1,9 +1,9 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const etch = require("@lumine-code/etch");
-const { LumineWidgetManager } = require("../../lib/widget-manager");
-const { OutputList, OUTPUT_MODULE } = require("../../lib/widget-output");
-const registry = require("../../lib/widget-registry");
+const { LumineWidgetManager } = require("../../lib/widgets/widget-manager");
+const { OutputList, OUTPUT_MODULE } = require("../../lib/widgets/widget-output");
+const registry = require("../../lib/widgets/widget-registry");
 
 // The Output widget is what interact(), interactive_output() and tqdm.notebook
 // are built on, so without it the most common way anyone uses ipywidgets renders

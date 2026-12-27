@@ -77,7 +77,7 @@ describe("window-local kernel status and command pickers", () => {
       onDidChangeKernels: (callback) => events.on("kernels", callback),
       onDidChangeCurrentKernel: (callback) => events.on("current", callback),
     };
-    const WindowKernelContext = require("../../lib/window-kernel-context");
+    const WindowKernelContext = require("../../lib/kernels/window-kernel-context");
     const context = new WindowKernelContext(session, window);
     owner.add(context);
     const changed = t.mock.fn();
@@ -115,7 +115,7 @@ describe("window-local kernel status and command pickers", () => {
     assert.equal(tile.style.display, "none");
   });
   it("shows local kernels without changing the session editor and captures picker targets", async (t) => {
-    const WindowKernelContext = require("../../lib/window-kernel-context");
+    const WindowKernelContext = require("../../lib/kernels/window-kernel-context");
     const workspace = lumine.workspace;
     const first = await workspace.open();
     const main = workspace.getMainWindow();

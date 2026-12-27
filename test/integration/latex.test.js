@@ -11,10 +11,12 @@ const requireCurrent = createRequire(path.join(__dirname, "../..", "package.json
 describe("LaTeX MathJax rendering in a persistent worker", () => {
   let renderLatexRuns, warmMathJax, disposeMathJax;
 
-  before(() => requireCurrent("./lib/mathjax-client").disposeMathJax());
+  before(() => requireCurrent("./lib/output/mathjax-client").disposeMathJax());
   beforeEach(() => {
     // A preceding lifecycle suite can have unloaded the package's modules.
-    ({ renderLatexRuns, warmMathJax, disposeMathJax } = requireCurrent("./lib/mathjax-client"));
+    ({ renderLatexRuns, warmMathJax, disposeMathJax } = requireCurrent(
+      "./lib/output/mathjax-client",
+    ));
   });
   after(() => disposeMathJax());
 

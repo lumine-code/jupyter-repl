@@ -4,7 +4,7 @@ describe("Gateway authentication current SDK boundary", () => {
   let picker, ServerConnection;
   beforeEach(async (t) => {
     await lumine.packages.activatePackage("jupyter-repl");
-    const WSKernelPicker = require("../../lib/ws-kernel-picker");
+    const WSKernelPicker = require("../../lib/transport/ws-kernel-picker");
     ({ ServerConnection } = require("@jupyterlab/services"));
     picker = new WSKernelPicker(() => {});
     t.mock.method(picker, "loadSessions", async () => {});

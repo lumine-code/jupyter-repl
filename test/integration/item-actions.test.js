@@ -1,7 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const KernelPicker = require("../../lib/kernel-picker");
+const KernelPicker = require("../../lib/kernels/kernel-picker");
 
 // Activate by path, not by name: resolving the name would need this checkout
 // linked into the packages directory, which is a property of whoever runs the

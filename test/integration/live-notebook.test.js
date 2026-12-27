@@ -160,7 +160,7 @@ describe(
           assert.equal(target.source, source);
         }
         await startKernel(adapter.getKernelGrammar());
-        const integration = require("../../lib/adapter-integration");
+        const integration = require("../../lib/adapters/adapter-integration");
         integration.activateAdapterIntegration();
         assert.equal(
           await integration.bindExistingAdapterKernel([provider], adapter, kernel),

@@ -10,7 +10,7 @@ describe("KernelManager kernel selection", () => {
     await textGrammarPackage.resourceLoadPromise;
     // Bootstrap specs unload the package and its module graph. Pair the
     // manager with the same current store generation this case observes.
-    const { KernelManager } = require("../../lib/kernel-manager");
+    const { KernelManager } = require("../../lib/kernels/kernel-manager");
     manager = new KernelManager();
     t.mock.method(
       manager,

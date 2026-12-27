@@ -17,7 +17,7 @@ describe("notebook adapter provider edge ownership", () => {
       await lumine.packages.unloadPackage("jupyter-repl");
     const pack = await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     main = pack.mainModule;
-    integration = require("../../lib/adapter-integration");
+    integration = require("../../lib/adapters/adapter-integration");
     const KernelTransport = require("../../lib/kernel-transport");
     const Kernel = require("../../lib/kernel");
     class Transport extends KernelTransport {

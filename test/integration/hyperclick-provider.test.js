@@ -48,7 +48,7 @@ describe("kernel source navigation through hyperclick", () => {
     context.getKernelForEditor = (requestedEditor) => registry.getKernelForEditor(requestedEditor);
     // Resolve this Package generation after bootstrap/lifecycle specs.
     query = t.mock.method(
-      require("../../lib/runtime-source"),
+      require("../../lib/execution/runtime-source"),
       "queryRuntimeSource",
       globalThis.mockResult.resolve(source()),
     );
@@ -449,7 +449,7 @@ describe("kernel source navigation through hyperclick", () => {
     provider.dispose();
     provider = require("../../lib/services/provided/hyperclick").createHyperclickProvider(context);
     t.mock.method(
-      require("../../lib/adapter-integration"),
+      require("../../lib/adapters/adapter-integration"),
       "getKernelForAdapter",
       globalThis.mockResult.value(kernel),
     );

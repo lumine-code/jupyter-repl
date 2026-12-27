@@ -7,9 +7,9 @@ describe("source analysis keeps the execution's kernel context", () => {
   beforeEach(async (t) => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
-    source = require("../../lib/run-source");
+    source = require("../../lib/execution/run-source");
     resolveKernel = t.mock.method(
-      require("../../lib/execution-context"),
+      require("../../lib/execution/execution-context"),
       "kernelForEditor",
       globalThis.mockResult.value({
         language: "python",

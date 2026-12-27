@@ -33,15 +33,15 @@ describe("traceback navigation", () => {
   }
   beforeEach(() => {
     Traceback = require("../../lib/components/result-view/traceback");
-    ({ parseTraceback } = require("../../lib/traceback"));
+    ({ parseTraceback } = require("../../lib/traceback/traceback"));
     ({
       captureSource,
       rangeFor,
       captureExecution,
       resolverForOutput,
       sourceLink,
-    } = require("../../lib/traceback-context"));
-    ({ getSuggestionForElement } = require("../../lib/traceback-targets"));
+    } = require("../../lib/traceback/traceback-context"));
+    ({ getSuggestionForElement } = require("../../lib/traceback/traceback-targets"));
   });
   afterEach(() => {
     view?.destroy();

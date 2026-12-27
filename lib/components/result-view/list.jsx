@@ -2,7 +2,7 @@
 const etch = require("@lumine-code/etch");
 const { OutputDisplay } = require("./display");
 const { outputFontSize } = require("./output-actions");
-const { BOKEH_EXEC, PANEL_EXEC, WIDGET_VIEW } = require("../../output-media");
+const { BOKEH_EXEC, PANEL_EXEC, WIDGET_VIEW } = require("../../output/output-media");
 const OutputScroll = require("./output-scroll");
 
 const PAGE_SIZE = 24;

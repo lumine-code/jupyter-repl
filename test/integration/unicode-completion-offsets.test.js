@@ -18,7 +18,7 @@ describe("Jupyter completion code-point offsets", () => {
     // Load the current package resources without starting kernel discovery.
     // Only the owned transport edge below supplies protocol replies.
     const pack = lumine.packages.loadPackage(path.resolve(__dirname, "../.."));
-    const WSKernel = require(path.join(pack.path, "lib/ws-kernel"));
+    const WSKernel = require(path.join(pack.path, "lib/transport/ws-kernel"));
     const Kernel = require(path.join(pack.path, "lib/kernel"));
     const { provideAutocomplete } = require(
       path.join(pack.path, "lib/services/provided/autocomplete"),

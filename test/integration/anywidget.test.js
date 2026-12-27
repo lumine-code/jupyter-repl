@@ -22,9 +22,9 @@ describe("isolated anywidget", () => {
     etch = require("@lumine-code/etch");
     previousScheduler = etch.getScheduler();
     etch.setScheduler(lumine.views);
-    ({ LumineWidgetManager } = require("../../lib/widget-manager"));
-    ({ canWriteTrait, references, validBuffers } = require("../../lib/anywidget"));
-    registry = require("../../lib/widget-registry");
+    ({ LumineWidgetManager } = require("../../lib/widgets/widget-manager"));
+    ({ canWriteTrait, references, validBuffers } = require("../../lib/widgets/anywidget"));
+    registry = require("../../lib/widgets/widget-registry");
     sent = [];
     manager = new LumineWidgetManager({ hostId: `anywidget-spec-${++counter}` });
     await manager.new_model(

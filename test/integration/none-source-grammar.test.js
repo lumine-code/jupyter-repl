@@ -51,7 +51,7 @@ describe("Jupyter source execution with None", () => {
       );
     await main.run(false, event);
     await main.runAllInline(event);
-    const commands = require("../../lib/run-commands").createRunCommands({
+    const commands = require("../../lib/execution/run-commands").createRunCommands({
       store,
       getExecution: () => {
         throw new Error("None must not resolve execution");
@@ -67,7 +67,7 @@ describe("Jupyter source execution with None", () => {
     await commands.clearResults(event);
     await commands.clearAndRestart(event);
     assert.equal(
-      await require("../../lib/execution-context").captureEditorContext(store, editor),
+      await require("../../lib/execution/execution-context").captureEditorContext(store, editor),
       null,
     );
     assert.equal(read.mock.callCount(), 0);
@@ -76,7 +76,8 @@ describe("Jupyter source execution with None", () => {
     lumine.grammars.assignGrammar(editor, grammar);
     assert.equal(lumine.commands.canDispatch(editor.element, "jupyter-repl:run"), true);
     assert.equal(
-      (await require("../../lib/execution-context").captureEditorContext(store, editor)).grammar,
+      (await require("../../lib/execution/execution-context").captureEditorContext(store, editor))
+        .grammar,
       grammar,
     );
   });
@@ -126,7 +127,7 @@ describe("Jupyter source execution with None", () => {
         ),
       ),
     };
-    const result = require("../../lib/result");
+    const result = require("../../lib/output/result");
     const render = t.mock.method(result, "createResultAsync", () => {});
     execution = require("../../lib/services/provided/execution").provideJupyterExecution({
       store,
@@ -167,7 +168,7 @@ describe("Jupyter source execution with None", () => {
       blocks: [{ code: "first()", row: 0, cellType: "code" }],
     });
     assert.equal(receipt.accepted, false);
-    const AdapterTargetExecution = require("../../lib/adapter-target-execution");
+    const AdapterTargetExecution = require("../../lib/adapters/adapter-target-execution");
     const targets = new AdapterTargetExecution({ store, documents: {} });
     const target = { id: "cell", type: "code", editor };
     const adapter = { getActiveTargetId: () => target.id, getRunTarget: () => target };

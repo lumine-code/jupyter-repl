@@ -59,7 +59,7 @@ describe("Gateway cookie standard transport", () => {
       });
     }
     await lumine.packages.activatePackage("jupyter-repl");
-    const WSKernelPicker = require("../../lib/ws-kernel-picker");
+    const WSKernelPicker = require("../../lib/transport/ws-kernel-picker");
     ({ ServerConnection } = require("@jupyterlab/services"));
     nodeFetch = require("node-fetch");
     picker = new WSKernelPicker(() => {});

@@ -9,7 +9,7 @@ describe("the scoped Windows ZeroMQ temporary directory", () => {
   let withZeroMQTemporaryDirectory, previousTMP, previousTEMP, directory;
 
   beforeEach((t) => {
-    ({ withZeroMQTemporaryDirectory } = require("../../lib/zeromq-loader"));
+    ({ withZeroMQTemporaryDirectory } = require("../../lib/transport/zeromq-loader"));
     previousTMP = process.env.TMP;
     previousTEMP = process.env.TEMP;
     const home = path.resolve("spec-home");

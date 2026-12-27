@@ -284,7 +284,7 @@ describe("nine-package Jupyter lifecycle", () => {
     const adapterService = main("jupyter-view").provideJupyterAdapter();
     const adapter = adapterService.getAdapterForItem(notebook);
     const target = makeKernel();
-    const integration = require("../../lib/adapter-integration");
+    const integration = require("../../lib/adapters/adapter-integration");
     assert.equal(
       await integration.bindExistingAdapterKernel([adapterService], adapter, target),
       true,
@@ -423,7 +423,7 @@ describe("nine-package Jupyter lifecycle", () => {
     const service = main("jupyter-view").provideJupyterAdapter();
     const adapter = service.getAdapterForItem(notebook);
     assert.equal(
-      await require("../../lib/adapter-integration").bindExistingAdapterKernel(
+      await require("../../lib/adapters/adapter-integration").bindExistingAdapterKernel(
         [service],
         adapter,
         fresh,

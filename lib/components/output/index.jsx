@@ -1,6 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch"); // JSX factory
-const { ansiNodes, truncateOutput } = require("../../ansi-utils");
+const { ansiNodes, truncateOutput } = require("../../output/ansi-utils");
 const Traceback = require("../result-view/traceback");
 
 // Replaces @nteract/outputs. The upstream shape configured the renderers by
@@ -8,7 +8,7 @@ const Traceback = require("../result-view/traceback");
 // hands in a media-type table and these functions pick from it, which is the
 // same choice expressed as data.
 
-const { MIME_PRIORITY } = require("../../output-media");
+const { MIME_PRIORITY } = require("../../output/output-media");
 
 const PRIORITIZED_MEDIA_TYPES = new Set(MIME_PRIORITY);
 

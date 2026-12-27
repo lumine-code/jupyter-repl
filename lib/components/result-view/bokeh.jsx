@@ -2,7 +2,7 @@
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable } = require("lumine");
 const { getInternalKernel } = require("../../plugin-api/jupyter-kernel");
-const { BOKEH_LOAD, BOKEH_EXEC, PANEL_LOAD, PANEL_EXEC } = require("../../output-media");
+const { BOKEH_LOAD, BOKEH_EXEC, PANEL_LOAD, PANEL_EXEC } = require("../../output/output-media");
 const loads = new WeakMap();
 
 function text(value) {

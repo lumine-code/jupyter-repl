@@ -1,6 +1,6 @@
 const { describe, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const registry = require("../../lib/widget-registry");
+const registry = require("../../lib/widgets/widget-registry");
 
 // A widget-view output names a model id and nothing else, and there is no path
 // from an output back to the kernel that produced it: an OutputStore holds no

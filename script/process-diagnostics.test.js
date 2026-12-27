@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const ProcessDiagnostics = require("../lib/process-diagnostics");
+const ProcessDiagnostics = require("../lib/kernels/process-diagnostics");
 const { EventEmitter } = require("node:events");
 const Module = require("node:module");
 
@@ -10,13 +10,13 @@ const originalLoad = Module._load;
 let ZMQConnectionGeneration;
 Module._load = function (request, parent, isMain) {
   if (parent?.filename.endsWith("zmq-connection-generation.js")) {
-    if (request === "./kernel-launcher" || request === "./jmp") return {};
-    if (request === "./utils") return { log() {} };
+    if (request === "../kernels/kernel-launcher" || request === "./jmp") return {};
+    if (request === "../utils") return { log() {} };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
 try {
-  ZMQConnectionGeneration = require("../lib/zmq-connection-generation");
+  ZMQConnectionGeneration = require("../lib/transport/zmq-connection-generation");
 } finally {
   Module._load = originalLoad;
 }

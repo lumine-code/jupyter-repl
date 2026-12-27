@@ -220,7 +220,7 @@ describe("source assistance in the addressed editor's session", () => {
 
   it("resolves hyperclick source through the same public panel ownership lookup", async (t) => {
     const query = t.mock.method(
-      require("../../lib/runtime-source"),
+      require("../../lib/execution/runtime-source"),
       "queryRuntimeSource",
       globalThis.mockResult.resolve({
         filename: path.join(__dirname, "panel.py"),

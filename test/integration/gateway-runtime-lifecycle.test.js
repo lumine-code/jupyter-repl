@@ -4,8 +4,8 @@ describe("gateway native runtime ownership", () => {
   let runtime, picker;
   beforeEach(async (t) => {
     await lumine.packages.activatePackage("jupyter-repl");
-    runtime = require("../../lib/gateway-runtime");
-    const Picker = require("../../lib/ws-kernel-picker");
+    runtime = require("../../lib/transport/gateway-runtime");
+    const Picker = require("../../lib/transport/ws-kernel-picker");
     picker = new Picker(() => {});
     t.mock.method(picker, "loadSessions", async () => {});
   });

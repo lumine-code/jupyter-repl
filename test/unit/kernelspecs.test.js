@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const { findAll } = require("../../lib/kernelspecs");
+const { findAll } = require("../../lib/kernels/kernelspecs");
 const { dataDirs, runtimeDir, resetSysPrefixCache } = require("../../lib/jupyter-paths");
 
 // Kernel discovery used to come from nteract's `kernelspecs`/`jupyter-paths`,

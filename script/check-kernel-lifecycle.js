@@ -111,7 +111,7 @@ ZMQKernel.prototype.monitorNotifications = function (child) {
   return monitorNotifications.call(this, child);
 };
 const Kernel = require("../lib/kernel");
-const { queryRuntimeSource } = require("../lib/runtime-source");
+const { queryRuntimeSource } = require("../lib/execution/runtime-source");
 const live = new Set();
 const retired = [];
 const counts = {

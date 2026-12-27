@@ -2,7 +2,7 @@
 /** Vega and Vega-Lite rendering through the official, current runtime. */
 const etch = require("@lumine-code/etch");
 
-const { VEGA_MEDIA_TYPES: MEDIA_TYPES } = require("../../output-media");
+const { VEGA_MEDIA_TYPES: MEDIA_TYPES } = require("../../output/output-media");
 
 let embedPromise = null;
 

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const Kernel = require("../../lib/kernel");
 const KernelTransport = require("../../lib/kernel-transport");
 const JupyterKernel = require("../../lib/plugin-api/jupyter-kernel");
-const WSKernel = require("../../lib/ws-kernel");
+const WSKernel = require("../../lib/transport/ws-kernel");
 const ZMQKernel = require("../../lib/zmq-kernel");
 
 describe("kernel language info", () => {

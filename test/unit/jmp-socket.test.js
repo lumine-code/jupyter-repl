@@ -1,6 +1,6 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { SOCKET_OPTIONS, Socket, configureSocket } = require("../../lib/jmp");
+const { SOCKET_OPTIONS, Socket, configureSocket } = require("../../lib/transport/jmp");
 
 // zeromq's Observer binds `inproc://zmq.monitor.<its own heap address>`, and a
 // socket lingering from a shut-down kernel keeps its monitor name registered

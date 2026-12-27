@@ -7,7 +7,7 @@ describe("Pending result marker ownership", () => {
     await textGrammarPackage.resourceLoadPromise;
     await lumine.packages.activatePackage("jupyter-repl");
     store = require("../../lib/store");
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     const Kernel = require("../../lib/kernel");
     const KernelTransport = require("../../lib/kernel-transport");
     editor = await lumine.workspace.open();

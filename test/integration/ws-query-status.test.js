@@ -129,7 +129,7 @@ describe("remote query status ownership", () => {
     lumine.config.set("jupyter-repl.autocomplete", true);
     lumine.config.set("jupyter-repl.showInspectorResultsInAutocomplete", true);
     lumine.config.set("autocomplete.minimumWordLength", 1);
-    const WSKernel = require("../../lib/ws-kernel");
+    const WSKernel = require("../../lib/transport/ws-kernel");
     const Kernel = require("../../lib/kernel");
     remote = connection();
     transport = new WSKernel(
@@ -358,7 +358,7 @@ describe("remote query status ownership", () => {
   });
 
   it("bounds retained query identities without evicting live traffic and clears them on reset", async () => {
-    const WSKernel = require("../../lib/ws-kernel");
+    const WSKernel = require("../../lib/transport/ws-kernel");
     const handles = [];
     for (let index = 0; index <= WSKernel.MAX_QUERY_REQUESTS; index++)
       handles.push(

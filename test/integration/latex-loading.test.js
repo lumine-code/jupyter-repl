@@ -20,7 +20,7 @@ describe("the LaTeX waiting indicator", () => {
     etch = requireCurrent("@lumine-code/etch");
     ({ LaTeX } = requireCurrent("./lib/components/result-view/latex"));
     ({ renderStatus } = requireCurrent("./lib/components/result-view/status"));
-    const client = requireCurrent("./lib/mathjax-client");
+    const client = requireCurrent("./lib/output/mathjax-client");
     t.mock.method(
       client,
       "renderLatexRuns",

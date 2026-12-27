@@ -115,8 +115,8 @@ describe("notebook adapter ownership across lifecycle callbacks", () => {
   }
 
   beforeEach(async () => {
-    integration = require("../../lib/adapter-integration");
-    result = require("../../lib/result");
+    integration = require("../../lib/adapters/adapter-integration");
+    result = require("../../lib/output/result");
     store = require("../../lib/store");
     Kernel = require("../../lib/kernel");
     const languageText = await lumine.packages.activatePackage("language-text");

@@ -9,7 +9,7 @@ describe("Notebook kernel discovery error lifetime", () => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
     await lumine.packages.activatePackage("jupyter-repl");
-    integration = require("../../lib/adapter-integration");
+    integration = require("../../lib/adapters/adapter-integration");
     integration.activateAdapterIntegration();
     editor = await lumine.workspace.open();
     const adapter = {

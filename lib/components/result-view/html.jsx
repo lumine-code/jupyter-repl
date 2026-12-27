@@ -5,7 +5,7 @@
  * security policy would block.
  */
 const etch = require("@lumine-code/etch");
-const { sanitizeHtml } = require("../../output-utils");
+const { sanitizeHtml } = require("../../output/output-utils");
 const { VegaEmbed } = require("./vega");
 
 function extractBalancedJSON(str, startIndex, startChar = "{") {

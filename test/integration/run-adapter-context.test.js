@@ -40,7 +40,7 @@ describe("run commands capture notebook adapter controls", () => {
     const pack = await lumine.packages.activatePackage(path.resolve(__dirname, "../.."));
     main = pack.mainModule;
     store = require("../../lib/store");
-    integration = require("../../lib/adapter-integration");
+    integration = require("../../lib/adapters/adapter-integration");
     knownAdapters = new Set();
     activeAdapter = adapter("first");
     registration = main.consumeJupyterAdapter({
@@ -71,7 +71,7 @@ describe("run commands capture notebook adapter controls", () => {
       return true;
     });
     single = t.mock.method(
-      require("../../lib/result"),
+      require("../../lib/output/result"),
       "createResultAsync",
       globalThis.mockResult.resolve({
         status: "ok",
@@ -79,7 +79,7 @@ describe("run commands capture notebook adapter controls", () => {
         durationMs: null,
       }),
     );
-    batch = t.mock.method(require("../../lib/result"), "createResultBatch", () => {});
+    batch = t.mock.method(require("../../lib/output/result"), "createResultBatch", () => {});
   });
 
   afterEach(async () => {
@@ -110,7 +110,7 @@ describe("run commands capture notebook adapter controls", () => {
     for (const command of ["run", "run-and-move-down"]) {
       await dispatch("jupyter-repl:" + command);
       const { targets } = run.mock.calls.at(-1).arguments[2];
-      assert.deepEqual(targets.map(require("../../lib/source-budget").readTargetSource), [
+      assert.deepEqual(targets.map(require("../../lib/execution/source-budget").readTargetSource), [
         "first()",
       ]);
     }
@@ -119,9 +119,10 @@ describe("run commands capture notebook adapter controls", () => {
     await dispatch("jupyter-repl:move-down-and-run");
     const request = run.mock.calls.at(0).arguments[2];
     assert.equal(request.scope, "editor");
-    assert.deepEqual(request.targets.map(require("../../lib/source-budget").readTargetSource), [
-      "next()",
-    ]);
+    assert.deepEqual(
+      request.targets.map(require("../../lib/execution/source-budget").readTargetSource),
+      ["next()"],
+    );
     assert.deepEqual(textEditor.getCursorBufferPosition().toArray(), [1, 0]);
     await dispatch("jupyter-repl:move-down-and-run");
     assert.equal(textEditor.getText(), "first()\nnext()");

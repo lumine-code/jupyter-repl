@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 describe("Jupyter source budgets", () => {
   let budget;
   beforeEach(() => {
-    budget = require("../../lib/source-budget");
+    budget = require("../../lib/execution/source-budget");
   });
 
   it("captures the current execution limit for individual and streamed worker requests", async (t) => {
@@ -205,7 +205,7 @@ describe("Jupyter source budgets", () => {
       getGrammar: () => ({ scopeName: "source.python" }),
     };
     try {
-      const { captureSource, rangeFor } = require("../../lib/traceback-context");
+      const { captureSource, rangeFor } = require("../../lib/traceback/traceback-context");
       const snapshot = captureSource(editor, "work()", 1);
       assert.deepEqual(snapshot.lines, ["work()"]);
       assert.deepEqual(rangeFor(snapshot, { line: 1, column: 0 }), [

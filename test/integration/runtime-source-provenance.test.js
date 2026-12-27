@@ -14,7 +14,7 @@ describe("executed editor source provenance", () => {
   beforeEach(async (t) => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
-    context = require("../../lib/traceback-context");
+    context = require("../../lib/traceback/traceback-context");
     text = "before\n@identity\ndef fn():\n    return 1\nfn()";
     buffer = new TextBuffer({ text });
     let capturedText = text;

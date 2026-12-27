@@ -33,7 +33,7 @@ describe("Kernel discovery property-shaped names", () => {
   });
   for (const name of ["constructor", "toString", "__proto__", "lumine-owned-kernel-control"]) {
     it(`discovers the real directory named ${name} as an own result property`, async () => {
-      const found = await require("../../lib/kernelspecs").findAll();
+      const found = await require("../../lib/kernels/kernelspecs").findAll();
       assert.equal(Object.hasOwn(found, name), true);
       assert.equal(found[name]?.spec?.display_name, `Scratch ${name}`);
       assert.equal(Object.getPrototypeOf(found), Object.prototype);

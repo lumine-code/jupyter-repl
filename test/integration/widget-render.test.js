@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const etch = require("@lumine-code/etch");
 const { WidgetView, widgetRenderer } = require("../../lib/components/result-view/widget");
 const { MEDIA_RENDERERS } = require("../../lib/components/result-view/display");
-const registry = require("../../lib/widget-registry");
+const registry = require("../../lib/widgets/widget-registry");
 
 // A widget view is the first thing this package renders that is alive: a DOM
 // node bound to a kernel-side object, which keeps receiving updates until it is

@@ -1,6 +1,6 @@
 const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { kernelForEditor, captureEditorContext } = require("../../lib/execution-context");
+const { kernelForEditor, captureEditorContext } = require("../../lib/execution/execution-context");
 
 describe("editor kernel resolution", () => {
   it("resolves the captured embedded language after the cursor enters another language", () => {

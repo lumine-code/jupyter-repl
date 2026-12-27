@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 describe("canonical output event reduction", () => {
   let reduceOutputEvents;
   beforeEach(() => {
-    ({ reduceOutputEvents } = require("../../lib/output-utils"));
+    ({ reduceOutputEvents } = require("../../lib/output/output-utils"));
   });
 
   it("keeps a deferred clear until the next output and preserves input records", () => {

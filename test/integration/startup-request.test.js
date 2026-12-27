@@ -11,7 +11,7 @@ describe("kernel startup invocation ownership", () => {
   beforeEach(async () => {
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
-    const { KernelManager } = require("../../lib/kernel-manager");
+    const { KernelManager } = require("../../lib/kernels/kernel-manager");
     store = require("../../lib/store");
     manager = new KernelManager();
     editor = await lumine.workspace.open();
@@ -28,7 +28,7 @@ describe("kernel startup invocation ownership", () => {
   function holdLaunch(t) {
     let ready;
     t.mock.method(
-      require("../../lib/zmq-connection-generation").prototype,
+      require("../../lib/transport/zmq-connection-generation").prototype,
       "start",
       function (_options, onStarted) {
         ready = () => {
@@ -57,7 +57,7 @@ describe("kernel startup invocation ownership", () => {
   it("refuses a stale predicate before allocating a launch marker", (t) => {
     const before = store.startingKernels.size;
     const launch = t.mock.method(
-      require("../../lib/zmq-connection-generation").prototype,
+      require("../../lib/transport/zmq-connection-generation").prototype,
       "start",
       () => {},
     );

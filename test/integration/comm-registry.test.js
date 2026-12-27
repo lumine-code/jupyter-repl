@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { CommRegistry, fromWireBuffers, toWireBuffers } = require("../../lib/comm");
+const { CommRegistry, fromWireBuffers, toWireBuffers } = require("../../lib/transport/comm");
 
 // A comm is the first thing this package carries that outlives the request
 // which created it, so the registry owns lifetimes nothing else here has to

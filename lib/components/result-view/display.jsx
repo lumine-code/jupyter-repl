@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { renderOutput } = require("../output");
-const { renderOptionsForOutput } = require("../../traceback-context");
+const { renderOptionsForOutput } = require("../../traceback/traceback-context");
 const media = require("../output/media");
 const { plotlyRenderer, plotlyHtmlRenderer } = require("./plotly");
 const { vegaRenderer } = require("./vega");
@@ -15,7 +15,7 @@ const {
   VEGA_MEDIA_TYPES,
   WIDGET_VIEW,
   isTextOutputOnly,
-} = require("../../output-media");
+} = require("../../output/output-media");
 
 /**
  * Every media type this package can render, mapped to the function that renders

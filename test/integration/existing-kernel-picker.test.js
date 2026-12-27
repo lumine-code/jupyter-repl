@@ -1,7 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-let ExistingKernelPicker = require("../../lib/existing-kernel-picker");
-let adapterIntegration = require("../../lib/adapter-integration");
+let ExistingKernelPicker = require("../../lib/kernels/existing-kernel-picker");
+let adapterIntegration = require("../../lib/adapters/adapter-integration");
 let store = require("../../lib/store");
 /* global conditionPromise */
 
@@ -9,8 +9,8 @@ describe("existing kernel picker", () => {
   let picker;
 
   beforeEach((t) => {
-    ExistingKernelPicker = require("../../lib/existing-kernel-picker");
-    adapterIntegration = require("../../lib/adapter-integration");
+    ExistingKernelPicker = require("../../lib/kernels/existing-kernel-picker");
+    adapterIntegration = require("../../lib/adapters/adapter-integration");
     store = require("../../lib/store");
     store.runningKernels = [
       {

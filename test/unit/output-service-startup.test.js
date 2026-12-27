@@ -15,7 +15,7 @@ describe("the output service bootstrap", () => {
     data = { createOutputAccumulator: t.mock.fn(() => accumulator) };
     const accumulatorModule = { exports: {} };
     vm.runInNewContext(
-      fs.readFileSync(path.join(__dirname, "../../lib/output-accumulator.js"), "utf8"),
+      fs.readFileSync(path.join(__dirname, "../../lib/output/output-accumulator.js"), "utf8"),
       {
         module: accumulatorModule,
         require: (request) => {
@@ -41,12 +41,12 @@ describe("the output service bootstrap", () => {
         if (request === "./services/consumed/suggestion-list")
           return { consumeSuggestionList() {} };
         if (request === "node:path") return path;
-        if (request === "./output-dock") return require("../../lib/output-dock");
-        if (request === "./output-accumulator") {
+        if (request === "./output/output-dock") return require("../../lib/output/output-dock");
+        if (request === "./output/output-accumulator") {
           factoryLoads++;
           return factory;
         }
-        if (request === "./output-service") {
+        if (request === "./output/output-service") {
           rendererLoads++;
           return { outputService: renderer };
         }
@@ -120,15 +120,18 @@ describe("the output data bootstrap", () => {
   it("accumulates terminal text without loading JSX, Etch or ANSI rendering", () => {
     const requested = [];
     const isolatedModule = { exports: {} };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../lib/output-utils.js"), "utf8"), {
-      module: isolatedModule,
-      require: (request) => {
-        requested.push(request);
-        if (request === "path" || request === "url") return require(request);
-        if (request === "./stream-text") return require("../../lib/stream-text");
-        throw new Error(`Unexpected output data dependency: ${request}`);
+    vm.runInNewContext(
+      fs.readFileSync(path.join(__dirname, "../../lib/output/output-utils.js"), "utf8"),
+      {
+        module: isolatedModule,
+        require: (request) => {
+          requested.push(request);
+          if (request === "path" || request === "url") return require(request);
+          if (request === "./stream-text") return require("../../lib/output/stream-text");
+          throw new Error(`Unexpected output data dependency: ${request}`);
+        },
       },
-    });
+    );
     const accumulator = isolatedModule.exports.createOutputAccumulator();
     accumulator.append({ output_type: "stream", name: "stdout", text: "progress 0%\r" });
     accumulator.append({ output_type: "stream", name: "stdout", text: "done\n" });

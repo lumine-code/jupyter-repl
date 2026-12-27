@@ -299,7 +299,7 @@ describe("settling in-flight executions", () => {
   it("resolves an awaiting createResultAsync instead of hanging it", async () => {
     // Minimal editor stand-in: inline=false takes the no-bubble path, so only
     // the kernel wiring is exercised.
-    const resolution = require("../../lib/result").createResultAsync(
+    const resolution = require("../../lib/output/result").createResultAsync(
       { editor: {}, kernel, markers: null },
       { code: "sleep(9999)", row: 0, cellType: "code", inline: false },
     );
@@ -660,7 +660,7 @@ describe("execution cleanup when callbacks or middleware fail", () => {
 
   it("settles a result even when its external output hook throws on terminal messages", async (testContext) => {
     testContext.mock.method(lumine.notifications, "addError", () => {});
-    const answer = require("../../lib/result").createResultAsync(
+    const answer = require("../../lib/output/result").createResultAsync(
       { editor: {}, kernel, markers: null },
       {
         code: "1",
@@ -685,7 +685,7 @@ describe("execution cleanup when callbacks or middleware fail", () => {
   it("settles after a renderer fails while preserving delivery to other recipients", async (testContext) => {
     testContext.mock.method(lumine.notifications, "addError", () => {});
     const onResult = testContext.mock.fn();
-    const answer = require("../../lib/result").createResultAsync(
+    const answer = require("../../lib/output/result").createResultAsync(
       { editor: {}, kernel, markers: {} },
       {
         code: "1",

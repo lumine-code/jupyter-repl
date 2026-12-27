@@ -4,7 +4,7 @@ const path = require("path");
 const manifest = require("../../package.json");
 let main = require("../../lib/main");
 let commands = require("../../lib/commands");
-let result = require("../../lib/result");
+let result = require("../../lib/output/result");
 let store = require("../../lib/store");
 let OutputPane = require("../../lib/panes/output-area");
 
@@ -20,7 +20,7 @@ describe("restoring the Output Area pane", () => {
     await textGrammarPackage.resourceLoadPromise;
     main = require("../../lib/main");
     commands = require("../../lib/commands");
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     store = require("../../lib/store");
     OutputPane = require("../../lib/panes/output-area");
   });

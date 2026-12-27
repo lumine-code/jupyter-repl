@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch"); // JSX factory
 const { Buffer } = require("buffer");
-const { ansiNodes, truncateOutput } = require("../../ansi-utils");
+const { ansiNodes, truncateOutput } = require("../../output/ansi-utils");
 
 // Each renderer takes the decoded data for its media type and returns virtual
 // nodes. They are plain functions, not etch components: etch invokes a function

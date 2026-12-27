@@ -1,6 +1,6 @@
 const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { peekKernel, snapshot } = require("../../lib/kernel-availability");
+const { peekKernel, snapshot } = require("../../lib/kernels/kernel-availability");
 const { Emitter } = require("lumine");
 
 describe("passive kernel availability", () => {

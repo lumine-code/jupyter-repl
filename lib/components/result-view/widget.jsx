@@ -1,6 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch"); // JSX factory
-const { managerForModelId } = require("../../widget-registry");
+const { managerForModelId } = require("../../widgets/widget-registry");
 
 // An ipywidget view is a long-lived DOM node bound to a kernel-side object, and
 // this package re-renders every output on every store update — a buffer edit

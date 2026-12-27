@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { Emitter, Range } = require("lumine");
 let run = require("../../lib/main").run;
 let runAllInline = require("../../lib/main").runAllInline;
-let result = require("../../lib/result");
+let result = require("../../lib/output/result");
 let store = require("../../lib/store");
 
 describe("batch inline feedback", () => {
@@ -34,7 +34,7 @@ describe("batch inline feedback", () => {
       require("node:path").resolve(__dirname, "../.."),
     );
     ({ run, runAllInline } = pack.mainModule);
-    result = require("../../lib/result");
+    result = require("../../lib/output/result");
     store = require("../../lib/store");
     previousEditor = store.editor;
     previousActivePaneItem = store.activePaneItem;

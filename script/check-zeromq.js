@@ -42,7 +42,7 @@ async function probe(name) {
       assert.equal(process.env[key], original.value, `${key} value changed`);
     }
   };
-  const { loadZeroMQ } = require("../lib/zeromq-loader");
+  const { loadZeroMQ } = require("../lib/transport/zeromq-loader");
   const zmq = loadZeroMQ();
   assertEnvironmentRestored();
   let sockets = 0;
@@ -59,7 +59,7 @@ async function probe(name) {
       }
     }
   } else if (name === "tcp-roundtrip") {
-    const { Socket, Message } = require("../lib/jmp");
+    const { Socket, Message } = require("../lib/transport/jmp");
     for (let round = 0; round < 3; round++) {
       assertEnvironmentRestored();
       const router = new zmq.Router({ linger: 0 });
@@ -94,7 +94,7 @@ async function probe(name) {
       }
     }
   } else if (name === "unload-during-send" || name === "unload-during-observer") {
-    const { Socket } = require("../lib/jmp");
+    const { Socket } = require("../lib/transport/jmp");
     const endpoint = await closedTcpEndpoint();
     const socket = new Socket("dealer", "sha256", "", { sendTimeout: 2500 });
     sockets++;

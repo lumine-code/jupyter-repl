@@ -8,7 +8,7 @@ const etch = require("@lumine-code/etch");
 const { renderSpinner } = require("./status");
 
 function renderLatexRuns(source) {
-  return require("../../mathjax-client").renderLatexRuns(source);
+  return require("../../output/mathjax-client").renderLatexRuns(source);
 }
 
 /**

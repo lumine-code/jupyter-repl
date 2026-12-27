@@ -1,6 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const WSKernelPicker = require("../../lib/ws-kernel-picker");
+const WSKernelPicker = require("../../lib/transport/ws-kernel-picker");
 const Config = require("../../lib/config");
 
 // The picker chains modal steps on the workspace breadcrumb trail: gateway,

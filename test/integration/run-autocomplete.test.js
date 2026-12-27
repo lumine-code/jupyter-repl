@@ -23,7 +23,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const pkg = await lumine.packages.activatePackage(path.join(__dirname, "../.."));
     main = pkg.mainModule;
     store = require("../../lib/store");
-    integration = require("../../lib/adapter-integration");
+    integration = require("../../lib/adapters/adapter-integration");
     editor = await lumine.workspace.open();
     editor.setText("a1");
     store.updateEditor(editor);
@@ -109,7 +109,7 @@ describe("Run autocomplete cancellation boundary", () => {
     const resolvers = resolversFor(current);
     const service = execution(manager, resolvers);
     integration.activateAdapterIntegration();
-    return require("../../lib/run-commands").createRunCommands({
+    return require("../../lib/execution/run-commands").createRunCommands({
       store,
       kernelManager: manager,
       getExecution: () => service,
@@ -136,7 +136,7 @@ describe("Run autocomplete cancellation boundary", () => {
       },
     });
     const rendered = t.mock.method(
-      require("../../lib/result"),
+      require("../../lib/output/result"),
       "createResultAsync",
       globalThis.mockResult.resolve({
         status: "ok",
@@ -216,7 +216,7 @@ describe("Run autocomplete cancellation boundary", () => {
   it("runs source after the suggestion-list provider is withdrawn", async (t) => {
     provider.dispose();
     const rendered = t.mock.method(
-      require("../../lib/result"),
+      require("../../lib/output/result"),
       "createResultAsync",
       globalThis.mockResult.resolve({
         status: "ok",
@@ -329,7 +329,7 @@ describe("Run autocomplete cancellation boundary", () => {
       },
     };
     t.mock.getter(store, "kernel", () => kernel);
-    t.mock.method(require("../../lib/result"), "clearResults", () => {});
+    t.mock.method(require("../../lib/output/result"), "clearResults", () => {});
     const service = execution({});
     const receipt = await service.execute({
       editor,
@@ -352,7 +352,7 @@ describe("Run autocomplete cancellation boundary", () => {
         }),
     });
     const rendered = t.mock.method(
-      require("../../lib/result"),
+      require("../../lib/output/result"),
       "createResultAsync",
       globalThis.mockResult.resolve({
         status: "ok",
@@ -381,7 +381,11 @@ describe("Run autocomplete cancellation boundary", () => {
           select = resolve;
         }),
     });
-    const rendered = t.mock.method(require("../../lib/result"), "createResultAsync", () => {});
+    const rendered = t.mock.method(
+      require("../../lib/output/result"),
+      "createResultAsync",
+      () => {},
+    );
     const receipt = await service.execute({
       editor,
       blocks: [{ code: "a1", row: 0, cellType: "code" }],

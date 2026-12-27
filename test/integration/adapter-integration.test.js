@@ -115,8 +115,8 @@ describe("notebook adapter kernel integration", () => {
   }
 
   beforeEach(async () => {
-    adapterIntegration = require("../../lib/adapter-integration");
-    result = require("../../lib/result");
+    adapterIntegration = require("../../lib/adapters/adapter-integration");
+    result = require("../../lib/output/result");
     store = require("../../lib/store");
     const languageText = await lumine.packages.activatePackage("language-text");
     await languageText.resourceLoadPromise;

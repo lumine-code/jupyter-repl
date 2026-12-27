@@ -85,7 +85,7 @@ describe("teardown with a running kernel", () => {
   });
 
   it("closes pending startup transports immediately after UI subscriptions", async (t) => {
-    const { KernelManager } = require("../../lib/kernel-manager");
+    const { KernelManager } = require("../../lib/kernels/kernel-manager");
     let manager;
     t.mock.method(KernelManager.prototype, "getAllKernelSpecsForGrammar", function () {
       manager = this;

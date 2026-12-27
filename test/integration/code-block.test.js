@@ -198,7 +198,7 @@ describe("Python compound blocks without syntax-tree or fold support", () => {
 
   it("uses an explicit Python kernel without resolving the active context", (testContext) => {
     const resolve = testContext.mock.method(
-      require("../../lib/execution-context"),
+      require("../../lib/execution/execution-context"),
       "kernelForEditor",
       () => {
         throw new Error("the caller already captured its kernel");
@@ -214,7 +214,7 @@ describe("Python compound blocks without syntax-tree or fold support", () => {
 
   it("retains an explicitly absent kernel instead of borrowing another editor's", (testContext) => {
     const resolve = testContext.mock.method(
-      require("../../lib/execution-context"),
+      require("../../lib/execution/execution-context"),
       "kernelForEditor",
       globalThis.mockResult.value({
         language: "python",
