@@ -456,26 +456,22 @@ describe("jmp observer lifecycle at close", () => {
   // it by hand on the normal path corrupts libzmq on Windows — one kernel
   // shut down that way and no later socket ever connected. Bisected to the
   // commit that introduced the manual close; pinned here.
-  it("leaves the observer to self-close on a normal close", () => {
-    const socket = bareSocket();
-    let observerClosed = 0;
-    let socketClosed = 0;
-    socket._events = {
-      close() {
-        observerClosed++;
-      },
-    };
-    socket._socket = {
-      connect() {},
-      close() {
-        socketClosed++;
-      },
-    };
+  it("leaves the observer to self-close on a normal close", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const socket = retiringSocket(t);
+    const observer = socket._events;
+    const native = socket._socket;
+    const closing = socket.close();
+    assert.equal(native.close.mock.callCount(), 1);
+    assert.equal(observer.close.mock.callCount(), 0);
 
-    socket.close();
-
-    assert.equal(socketClosed, 1);
-    assert.equal(observerClosed, 0);
+    // MONITOR_STOPPED arrives after the native close but before the timer.
+    await closing;
+    observer.closed = true;
+    t.mock.timers.tick(Socket.OBSERVER_RELEASE_DELAY_MS);
+    await socket.closedResources;
+    assert.equal(observer.close.mock.callCount(), 0);
+    assert.equal(socket._observerReleaseTimer, null);
   });
 
   it("closes the observer immediately only for a window unload", async () => {
