@@ -5,10 +5,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 describe("the output service bootstrap", () => {
-  let main, factory, renderer, data, rendererLoads, dataLoads;
+  let main, factory, renderer, data, rendererLoads, dataLoads, factoryLoads;
 
   beforeEach((t) => {
     rendererLoads = 0;
+    factoryLoads = 0;
     dataLoads = 0;
     const accumulator = { outputs: [] };
     data = { createOutputAccumulator: t.mock.fn(() => accumulator) };
@@ -40,9 +41,11 @@ describe("the output service bootstrap", () => {
         if (request === "./services/consumed/suggestion-list")
           return { consumeSuggestionList() {} };
         if (request === "node:path") return path;
-        if (request === "./kernel-availability") return require("../../lib/kernel-availability");
         if (request === "./output-dock") return require("../../lib/output-dock");
-        if (request === "./output-accumulator") return factory;
+        if (request === "./output-accumulator") {
+          factoryLoads++;
+          return factory;
+        }
         if (request === "./output-service") {
           rendererLoads++;
           return { outputService: renderer };
@@ -63,14 +66,16 @@ describe("the output service bootstrap", () => {
   it("connects the accumulator factory without loading data or renderer modules", () => {
     const service = main.provideJupyterOutput();
     assert.equal(main.provideJupyterOutput(), service);
-    assert.equal(service.createOutputAccumulator, factory);
     assert.equal("createOutputAccumulator" in service, true);
+    assert.equal(factoryLoads, 0);
+    assert.equal(service.createOutputAccumulator, factory);
     assert.equal(
       Object.getOwnPropertyDescriptor(service, "createOutputAccumulator").value,
       factory,
     );
     assert.equal(rendererLoads, 0);
     assert.equal(dataLoads, 0);
+    assert.equal(factoryLoads, 1);
 
     const accumulator = service.createOutputAccumulator("initial");
     assert.deepEqual(
@@ -97,6 +102,7 @@ describe("the output service bootstrap", () => {
   it("retires an unused facade without loading either implementation", () => {
     const service = main.provideJupyterOutput();
     service.retire();
+    assert.equal(factoryLoads, 0);
     // The isolated module creates errors with its own realm's constructor.
     const retired = { name: "Error", message: /retired/ };
     assert.throws(() => service.createOutputAccumulator, retired);
