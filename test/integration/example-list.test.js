@@ -268,6 +268,29 @@ describe("jupyter-repl example picker", () => {
     });
   });
 
+  it("keeps the active launcher in the original window during provider withdrawal", async () => {
+    await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
+    const picker = pickers[0];
+    const main = lumine.packages.getActivePackage("jupyter-repl").mainModule;
+    const hub = new lumine.packages.serviceHub.constructor();
+    const earlier = {};
+    const latest = {};
+    let selected;
+    try {
+      hub.consume("launcher", "^1", (service) => ({
+        dispose() {
+          if (service === latest) selected = picker.getLauncher();
+        },
+      }));
+      hub.consume("launcher", "^1", main.consumeLauncher.bind(main));
+      hub.provide("launcher", "1.0.0", earlier);
+      hub.provide("launcher", "1.0.0", latest).dispose();
+      assert.equal(selected, earlier);
+    } finally {
+      hub.clear();
+    }
+  });
+
   it("uses the current launcher provider in an already open picker", async (t) => {
     await lumine.commands.dispatch(lumine.workspace.getElement(), "jupyter-repl:show-examples");
     const picker = pickers[0];
