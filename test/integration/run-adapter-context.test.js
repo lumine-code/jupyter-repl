@@ -175,8 +175,18 @@ describe("run commands capture notebook adapter controls", () => {
       const container = lumine.workspace.getMainWindow().getEditorContainer();
       t.mock.method(container, "getActivePaneItem", () => paneItem);
       kernel.destroy = () => {};
-      store.runningKernels.push(kernel);
+      kernel.kernelSpec = { display_name: "Python" };
+      const session = { id: "notebook-kernel" };
+      kernel.getPluginWrapper = () => session;
       kernel[method] = t.mock.fn(globalThis.mockResult.value(promise));
+      // Commit the binding so command availability receives the same change
+      // event as it does when a notebook starts its first kernel.
+      const binding = store.prepareNotebookKernel(kernel, activeAdapter.getPath());
+      assert.equal(store.commitNotebookKernel(binding), true);
+      assert.equal(
+        lumine.commands.canDispatch(lumine.workspace.getElement(), `jupyter-repl:${command}`),
+        true,
+      );
       let finished = false;
       const operation = dispatch(`jupyter-repl:${command}`).then((results) => {
         finished = true;
