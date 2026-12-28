@@ -32,6 +32,28 @@ describe("jupyter-repl bootstrap", () => {
     assert.equal(pack.mainActivated, true);
   });
 
+  it("keeps the dock cold for regular files and opens the first output URI synchronously", async (t) => {
+    await lumine.packages.unloadPackage(PACKAGE_NAME);
+    const load = t.mock.method(require("node:module"), "_load");
+    const requests = () =>
+      load.mock.calls.filter(({ arguments: args }) => args[0] === "./output/output-dock").length;
+    const register = t.mock.method(lumine.workspace, "addOpener");
+    pack = await lumine.packages.startPackage(PACKAGE_PATH);
+    const open = register.mock.calls.at(-1).arguments[0];
+    assert.equal(open("ordinary.py"), undefined);
+    await lumine.packages.unloadPackage(PACKAGE_NAME);
+    assert.equal(open("lumine://jupyter-repl/output-area"), undefined);
+    assert.equal(requests(), 0);
+
+    pack = await lumine.packages.startPackage(PACKAGE_PATH);
+    const current = register.mock.calls.at(-1).arguments[0];
+    const item = current("lumine://jupyter-repl/output-area");
+    assert.ok(item && item === pack.mainModule.deserializeOutputPane());
+    assert.equal(requests(), 1);
+    await lumine.packages.unloadPackage(PACKAGE_NAME);
+    assert.ok(item.isDestroyed());
+  });
+
   it("runs the workspace command from the eager facade", async () => {
     await lumine.commands.dispatch(
       lumine.views.getView(lumine.workspace),
