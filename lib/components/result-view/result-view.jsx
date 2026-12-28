@@ -50,14 +50,17 @@ class ResultViewComponent {
     this.probedOutputCount = -1;
     this.probedOutputIdentity = null;
     this.probedDisplay = null;
-    this.wheelHandler = null;
+    this.wheelSubscription = null;
     this.wheelElement = null;
     this.outputScroll = new OutputScroll();
 
     etch.initialize(this);
     this.windowParticipant = lumine.views.addWindowParticipant(this.element, {
       prepareWindowChange: () => this.endResize(),
-      didAttachToWindow: () => this.endResize(),
+      didAttachToWindow: () => {
+        this.endResize();
+        if (!this.destroyed) this.attachScrollbar();
+      },
     });
 
     this.watchStore();
@@ -249,6 +252,12 @@ class ResultViewComponent {
     this.props.onUserResize?.(false);
   };
 
+  // The buttons and grip sit outside the scrolling display. Route them
+  // through its wheel handler and edge policy just like its scrollbar.
+  onControlWheel = (event) => {
+    if (this.wheelElement) this.scrollbar?.routeWheel(event);
+  };
+
   // A scrollable result normally owns the whole wheel gesture, including the
   // events it receives at an edge. Scroll chaining restores the old hand-off:
   // the editor receives an event only after the result reaches that edge.
@@ -257,22 +266,20 @@ class ResultViewComponent {
     if (!element) {
       return;
     }
-    const { clientHeight, scrollHeight, clientWidth, scrollWidth, scrollTop, scrollLeft } = element;
-    const scrollsVertically = clientHeight < scrollHeight;
-    const scrollsHorizontally = clientWidth < scrollWidth;
-    if (!scrollsVertically && !scrollsHorizontally) {
-      return;
-    }
-
-    if (lumine.config.get("jupyter-repl.outputScrollChaining") !== true) {
+    if (element.style.overscrollBehavior === "contain") {
       event.stopPropagation();
       return;
     }
 
-    const canScrollUp = scrollTop > 0 && event.deltaY < 0;
-    const canScrollDown = scrollTop < scrollHeight - clientHeight && event.deltaY > 0;
-    const canScrollLeft = scrollLeft > 0 && event.deltaX < 0;
-    const canScrollRight = scrollLeft < scrollWidth - clientWidth && event.deltaX > 0;
+    const { clientHeight, scrollHeight, clientWidth, scrollWidth, scrollTop, scrollLeft } = element;
+    const scrollsVertically = clientHeight < scrollHeight;
+    const scrollsHorizontally = clientWidth < scrollWidth;
+    let { deltaX, deltaY } = event;
+    if (event.shiftKey && process.platform !== "darwin") [deltaX, deltaY] = [deltaY, deltaX];
+    const canScrollUp = scrollTop > 0 && deltaY < 0;
+    const canScrollDown = scrollTop < scrollHeight - clientHeight && deltaY > 0;
+    const canScrollLeft = scrollLeft > 0 && deltaX < 0;
+    const canScrollRight = scrollLeft < scrollWidth - clientWidth && deltaX > 0;
     if (
       (scrollsVertically && (canScrollUp || canScrollDown)) ||
       (scrollsHorizontally && (canScrollLeft || canScrollRight))
@@ -347,7 +354,11 @@ class ResultViewComponent {
           // reachable however wide it grows. Only what is about the box itself
           // is here — copy, open, save and reset are words in the context menu,
           // which needs neither room nor hover to find.
-          <div className="result-actions" style={{ right: `${this.gutterRight}px` }}>
+          <div
+            className="result-actions"
+            style={{ right: `${this.gutterRight}px` }}
+            onWheel={this.onControlWheel}
+          >
             <button
               type="button"
               className="result-close icon icon-x native-key-bindings"
@@ -374,6 +385,7 @@ class ResultViewComponent {
             className="result-resize"
             style={{ right: `${this.gutterRight}px`, bottom: `${this.gutterBottom}px` }}
             onMouseDown={this.startResize}
+            onWheel={this.onControlWheel}
           />
         )}
       </div>
@@ -386,6 +398,12 @@ class ResultViewComponent {
     this.afterRender();
   }
 
+  attachScrollbar() {
+    const display = this.refs.display;
+    this.scrollbar =
+      display && lumine.scrollbars?.attach(display, { layout: "gutter", policy: "always" });
+  }
+
   afterRender() {
     const display = this.refs.display;
     const isPlain = this.layout.isPlain;
@@ -393,8 +411,7 @@ class ResultViewComponent {
       this.scrollbarObservation?.dispose();
       this.scrollbar?.dispose();
       this.scrollbarElement = display;
-      this.scrollbar =
-        display && lumine.scrollbars?.attach(display, { layout: "gutter", policy: "always" });
+      this.attachScrollbar();
       this.scrollbarObservation =
         display &&
         lumine.scrollbars?.observe(display, () => {
@@ -408,6 +425,8 @@ class ResultViewComponent {
     // streams in.
     const scrollHeight = display ? display.scrollHeight : 0;
     const clientHeight = display ? display.clientHeight : 0;
+    const scrollable =
+      display && (scrollHeight > clientHeight || display.scrollWidth > display.clientWidth);
     // Keep the resize grip and action buttons beside the scrollbar's gutter.
     // The shared viewport already excludes it; only the controls need an inset.
     const geometry = display && lumine.scrollbars?.getGeometry(display);
@@ -428,7 +447,7 @@ class ResultViewComponent {
 
     this.outputScroll.attach(display);
     this.scrollToBottom(display, scrollHeight, clientHeight, isPlain);
-    this.syncWheelHandler(isPlain);
+    this.syncWheelHandler(scrollable ? display : null);
 
     // A clear-and-replace or trimmed history can keep the same count while
     // changing the last output's identity. Stream merges preserve that record,
@@ -480,22 +499,38 @@ class ResultViewComponent {
     this.props.onContentRendered?.();
   }
 
-  syncWheelHandler(isPlain) {
-    const display = this.refs.display;
-    const wanted = !isPlain && this.isScroller ? display : null;
-
-    if (this.wheelElement === wanted) {
-      return;
+  syncWheelHandler(display) {
+    if (this.wheelElement === display) return;
+    if (this.wheelElement) {
+      this.wheelElement.removeEventListener("wheel", this.onWheel);
+      this.wheelSubscription.dispose();
+      this.wheelSubscription = null;
     }
-    if (this.wheelElement && this.wheelHandler) {
-      this.wheelElement.removeEventListener("wheel", this.wheelHandler);
+    this.wheelElement = display;
+    if (display) {
+      display.addEventListener("wheel", this.onWheel, { passive: true });
+      this.wheelSubscription = lumine.config.onDidChange(
+        "jupyter-repl.outputScrollChaining",
+        this.updateWheelBoundary,
+      );
     }
-    this.wheelElement = wanted;
-    if (wanted) {
-      this.wheelHandler = this.onWheel;
-      wanted.addEventListener("wheel", this.wheelHandler, { passive: true });
-    }
+    this.updateWheelBoundary();
   }
+
+  updateWheelBoundary = () => {
+    const display = this.refs.display;
+    if (!display || this.destroyed) return;
+    // stopPropagation covers the editor's JS handler. Chromium can also
+    // chain a fresh gesture to the native editor port after a pause.
+    const contain =
+      this.wheelElement && lumine.config.get("jupyter-repl.outputScrollChaining") !== true;
+    const value = contain ? "contain" : "";
+    if (display.style.overscrollBehavior === value) return;
+    display.style.overscrollBehavior = value;
+    // Rail input follows the measured chain. Refresh the controller for
+    // the current document, including after a move to a detached window.
+    this.attachScrollbar();
+  };
 
   scrollToBottom(display, scrollHeight, clientHeight, isPlain) {
     if (!display || !this.isScroller || isPlain) {
@@ -541,11 +576,7 @@ class ResultViewComponent {
     this.scrollbarObservation?.dispose();
     this.scrollbar?.dispose();
     this.scrollbar = this.scrollbarElement = null;
-    if (this.wheelElement && this.wheelHandler) {
-      this.wheelElement.removeEventListener("wheel", this.wheelHandler);
-      this.wheelElement = null;
-      this.wheelHandler = null;
-    }
+    this.syncWheelHandler(null);
     this.storeSubscription.dispose();
     this.layoutSubscription.dispose();
     if (this._ownsLayout) this.layout.destroy();

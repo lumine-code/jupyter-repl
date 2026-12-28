@@ -265,6 +265,7 @@ describe("the result bubble", () => {
       scrollWidth: { configurable: true, value: 100 },
       scrollTop: { configurable: true, value: 0, writable: true },
     });
+    component.afterRender();
     const outerWheel = t.mock.fn();
     component.element.addEventListener("wheel", outerWheel);
     return { display, outerWheel };
@@ -294,6 +295,76 @@ describe("the result bubble", () => {
     display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
 
     assert.equal(outerWheel.mock.callCount(), 0);
+  });
+
+  it("keeps the native wheel boundary at a result edge until chaining is enabled", (t) => {
+    const key = "jupyter-repl.outputScrollChaining";
+    const previous = lumine.config.get(key);
+    t.after(() => lumine.config.set(key, previous));
+    lumine.config.set(key, false);
+    attachOverflowingResult();
+    component.layout.updatePosition({ editorWidth: 500, charWidth: 8 }, { sync: true });
+    component.afterRender();
+    const display = component.refs.display;
+    assert.ok(display.scrollHeight > display.clientHeight);
+    const boundary = () => getComputedStyle(display).overscrollBehaviorY;
+    assert.equal(boundary(), "contain");
+    display.scrollTop = display.scrollHeight;
+    component.afterRender();
+    assert.equal(boundary(), "contain");
+    lumine.config.set(key, true);
+    assert.equal(boundary(), "auto");
+    lumine.config.set(key, false);
+    assert.equal(boundary(), "contain");
+
+    component.resizedHeight = display.scrollHeight + 20;
+    etch.updateSync(component);
+    component.afterRender();
+    assert.equal(display.scrollHeight, display.clientHeight);
+    assert.equal(display.scrollWidth, display.clientWidth);
+    assert.equal(boundary(), "auto");
+    component.resetSize();
+    etch.updateSync(component);
+    component.afterRender();
+    assert.equal(boundary(), "contain");
+  });
+
+  it("contains horizontal overflow in an expanded result and releases it after shrinkage", (t) => {
+    setOutputScrollChaining(t, false);
+    const display = renderStream("output\n");
+    component.expanded = true;
+    Object.defineProperties(display, {
+      clientHeight: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: 100 },
+      clientWidth: { configurable: true, value: 100 },
+      scrollWidth: { configurable: true, value: 200, writable: true },
+    });
+    const outside = t.mock.fn();
+    component.element.addEventListener("wheel", outside);
+    component.afterRender();
+    assert.equal(display.style.overscrollBehavior, "contain");
+    display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaX: -10 }));
+    assert.equal(outside.mock.callCount(), 0);
+    display.scrollWidth = display.clientWidth;
+    component.afterRender();
+    assert.equal(display.style.overscrollBehavior, "");
+    display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
+    assert.equal(outside.mock.callCount(), 1);
+  });
+
+  it("routes wheel input over the result controls through the same scrollport", (t) => {
+    setOutputScrollChaining(t, false);
+    attachOverflowingResult();
+    const route = t.mock.method(component.scrollbar, "routeWheel", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    for (const selector of [".result-close", ".result-expand", ".result-resize"]) {
+      const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 40 });
+      component.element.querySelector(selector).dispatchEvent(wheel);
+      assert.equal(wheel.defaultPrevented, true);
+    }
+    assert.equal(route.mock.callCount(), 3);
   });
 
   it("can enable scroll chaining from a result edge into the editor", (t) => {
