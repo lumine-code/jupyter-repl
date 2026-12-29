@@ -258,7 +258,7 @@ class BokehView {
 
   render() {
     return (
-      <div className="output-bokeh" data-context-menu-boundary="true">
+      <div className="output-bokeh" attributes={{ "data-context-menu-boundary": "true" }}>
         <div ref="host" />
         {this.error ? <pre className="output-widget-error">{this.error}</pre> : null}
       </div>

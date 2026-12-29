@@ -88,6 +88,8 @@ describe("isolated Bokeh and Panel output", () => {
       },
     });
     document.body.append(component.element);
+    assert.ok(component.element.hasAttribute("data-context-menu-boundary"));
+    assert.ok(component.refs.host.closest("[data-context-menu-boundary]") === component.element);
     const item = {
       canCopy: () => false,
       getTitle: () => "Live plot",
