@@ -18,6 +18,8 @@ globalThis.describeWithNativeWindowFocus("pane commands from isolated notebook o
   ];
 
   beforeEach(async () => {
+    // Publish the real frame resource even when mounting the component directly.
+    lumine.packages.loadPackage("jupyter-repl");
     await ipcRenderer.invoke("lumine:window", "show");
     await ipcRenderer.invoke("lumine:window", "focus");
     await globalThis.conditionPromise(() => document.hasFocus(), "native spec window focus");

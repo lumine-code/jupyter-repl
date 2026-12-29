@@ -5,6 +5,8 @@ describe("isolated Bokeh and Panel output", () => {
   let BokehView, BOKEH_LOAD, BOKEH_EXEC, PANEL_LOAD, PANEL_EXEC;
   let component, sessions;
   beforeEach(async () => {
+    // Publish the real frame resource even when mounting the component directly.
+    lumine.packages.loadPackage("jupyter-repl");
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
     // Lifecycle suites may have unloaded the package since these specs were

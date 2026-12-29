@@ -314,9 +314,10 @@ describe("output rendering", () => {
     });
     const root = probe.element;
 
-    assert.equal(root.querySelector("img.native-path").getAttribute("src"), fileUrl);
+    const media = lumine.application.getMediaURL(absolutePath);
+    assert.equal(root.querySelector("img.native-path").getAttribute("src"), media);
     assert.equal(root.querySelector("img.native-path").hasAttribute("srcset"), false);
-    assert.equal(root.querySelector("img.file-url").getAttribute("src"), fileUrl);
+    assert.equal(root.querySelector("img.file-url").getAttribute("src"), media);
     assert.equal(root.querySelector("a.file-link").hasAttribute("href"), false);
   });
 

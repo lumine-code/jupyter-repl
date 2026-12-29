@@ -6,6 +6,8 @@ describe("an isolated rich output", () => {
   let frame;
 
   beforeEach(async () => {
+    // Publish the real frame resource even when mounting the component directly.
+    lumine.packages.loadPackage("jupyter-repl");
     const textGrammarPackage = await lumine.packages.activatePackage("language-text");
     await textGrammarPackage.resourceLoadPromise;
 

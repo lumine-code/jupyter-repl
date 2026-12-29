@@ -17,6 +17,8 @@ describe("isolated anywidget", () => {
   let counter = 0;
 
   beforeEach(async () => {
+    // Publish the real frame resource even when mounting the component directly.
+    lumine.packages.loadPackage("jupyter-repl");
     // These isolated components bypass activation's renderer setup. Give them
     // the production scheduler instead of inheriting another suite's RAF queue.
     etch = require("@lumine-code/etch");
