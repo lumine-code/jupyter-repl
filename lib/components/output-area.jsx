@@ -145,9 +145,9 @@ class OutputArea {
       <div className="sidebar output-area">
         {this.renderToolbar(outputStore)}
         {this.showHistory ? (
-          <History store={outputStore} observeStore={false} />
+          <History key={outputStore} store={outputStore} observeStore={false} />
         ) : (
-          <ScrollList outputs={outputStore.outputs} source={outputStore} />
+          <ScrollList key={outputStore} outputs={outputStore.outputs} source={outputStore} />
         )}
       </div>
     );

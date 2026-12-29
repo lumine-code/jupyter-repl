@@ -210,6 +210,71 @@ describe("stream output accumulation", () => {
     assert.equal(store.retainedBytes, 0);
   });
 
+  it("updates every matching display in the owning run without moving the history slider", () => {
+    const store = OutputStore.forDock();
+    const a = store.startNewRun();
+    const b = store.startNewRun();
+    const display = (text, output_type = "display_data") => ({
+      output_type,
+      transient: { display_id: "shared" },
+      data: { "text/plain": text },
+      metadata: { title: text },
+    });
+    store.appendOutput(display("A1"), a);
+    store.appendOutput(display("B"), b);
+    store.appendOutput(display("A2"), a);
+    store.setIndex(1);
+    const ids = store.outputs.map((entry) => entry._id);
+    const before = store.retainedBytes;
+    const snapshots = [];
+    store.onDidUpdate(() => snapshots.push(store.outputs.map((entry) => entry.data["text/plain"])));
+    store.appendOutput(display("updated", "update_display_data"), a);
+    assert.deepEqual(snapshots, [["updated", "B", "updated"]]);
+    assert.deepEqual(
+      store.outputs.map((entry) => entry._id),
+      ids,
+    );
+    assert.equal(store.outputs[2].metadata.title, "updated");
+    assert.equal(store.index, 1);
+    assert.ok(store.retainedBytes > before);
+    store.appendOutput({ output_type: "clear_output" }, a);
+    store.appendOutput(display("retired", "update_display_data"), a);
+    assert.deepEqual(snapshots.at(-1), ["B"]);
+    assert.equal(snapshots.length, 2);
+    store.appendOutput({ output_type: "clear_output" }, b);
+    assert.equal(store.retainedBytes, 0);
+  });
+
+  it("reconciles display updates with both dock limits and releases evicted rows", () => {
+    const store = new OutputStore(2, 1600);
+    const send = (id, length, output_type = "display_data") =>
+      store.appendOutput({
+        output_type,
+        transient: { display_id: id },
+        data: { "text/plain": "x".repeat(length) },
+      });
+    send("old", 1);
+    const old = store.outputs[0];
+    send("middle", 100);
+    send("current", 1);
+    const current = store.outputs.at(-1);
+    send("old", 5, "update_display_data");
+    assert.equal(old.data["text/plain"], "x");
+    assert.equal(store.outputs.length, 2);
+    send("current", 550, "update_display_data");
+    assert.equal(store.outputs.length, 1);
+    assert.ok(store.outputs[store.index] === current, "Keep selection on the retained row");
+    send("current", 2000, "update_display_data");
+    assert.match(store.outputs[0].data["text/plain"], /dock history size limit/);
+    assert.ok(store.retainedBytes <= 1600);
+    send("current", 3, "update_display_data");
+    assert.equal(store.outputs[0].data["text/plain"], "xxx");
+    store.clear();
+    send("current", 20, "update_display_data");
+    assert.equal(store.outputs.length, 0);
+    assert.equal(store.retainedBytes, 0);
+  });
+
   it("releases the payload of a stream that alone exceeds the dock budget", () => {
     const store = new OutputStore(10, 1600);
     const append = (text) => store.appendOutput({ output_type: "stream", name: "stdout", text });

@@ -76,7 +76,13 @@ class ResultViewComponent {
   watchStore() {
     this.storeSubscription?.dispose();
     this.storeSubscription = this.store.onDidUpdate(() => {
-      if (!this.destroyed) etch.update(this);
+      if (this.destroyed) return;
+      // A clipped block cannot grow when only its hidden suffix changes.
+      // Leave both the bubble and the editor's scroll anchor untouched.
+      const { outputs } = this.store;
+      if (outputs.length === 1 && this.refs.onlyBlock?.stillTruncated(outputs[0])) return;
+      this.props.onContentChanged?.();
+      etch.update(this);
     });
   }
 
@@ -384,7 +390,8 @@ class ResultViewComponent {
         >
           {outputs.map((output) => (
             <OutputDisplay
-              key={output._id || output.output_type}
+              ref={!isPlain && outputs.length === 1 ? "onlyBlock" : null}
+              key={output._viewId ?? output._id ?? output.output_type}
               output={output}
               maxLength={maxLength}
             />
@@ -504,10 +511,12 @@ class ResultViewComponent {
     const outputIdentity = lastOutput?._id ?? lastOutput;
     if (
       outputCount !== this.probedOutputCount ||
+      this.store.displayRevision !== this.probedDisplayRevision ||
       outputIdentity !== this.probedOutputIdentity ||
       display !== this.probedDisplay
     ) {
       this.probedOutputCount = outputCount;
+      this.probedDisplayRevision = this.store.displayRevision;
       this.probedOutputIdentity = outputIdentity;
       this.probedDisplay = display;
       const hasImage = display ? actions.getImage(display) !== null : false;

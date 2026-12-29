@@ -171,6 +171,29 @@ describe("math in Jupyter output views", () => {
     globalThis.assertCalledWith(insertText, source.join(""));
   });
 
+  it("keeps the previous formula visible during replacement and ignores a retired result", async (t) => {
+    const late = Promise.withResolvers();
+    const latest = Promise.withResolvers();
+    const runs = (text) => [{ kind: "text", text }];
+    t.mock.method(math, "renderLatexRuns", async (source) =>
+      source === "$x$" ? runs("first") : source === "$y$" ? late.promise : latest.promise,
+    );
+    const root = display("text/latex", "$x$");
+    await component.ready;
+    const first = root.firstElementChild;
+    const update = (source) => component.update(output.MEDIA_RENDERERS["text/latex"](source).props);
+    const previous = update("$y$");
+    const current = update("$z$");
+    assert.ok(root.firstElementChild === first, "Retain the first formula while rendering");
+    assert.equal(root.textContent, "first");
+    assert.equal(root.classList.contains("spinner"), false);
+    latest.resolve(runs("last"));
+    await current;
+    late.resolve(runs("stale"));
+    await previous;
+    assert.equal(root.textContent, "last");
+  });
+
   it("aborts superseded requests and ignores out-of-order replies across MIME types", async (t) => {
     const first = Promise.withResolvers();
     const second = Promise.withResolvers();

@@ -55,17 +55,20 @@ class ScrollList {
       if (!visible && !this.mountedLiveOutputs.has(output)) continue;
       const data = output.data;
       if (
-        visible &&
         data &&
         (data[WIDGET_VIEW] || data[BOKEH_EXEC] !== undefined || data[PANEL_EXEC] !== undefined)
       ) {
         // Destroying a live panel disconnects its comms. Keep views the user
         // has already seen attached until their output leaves dock history.
-        this.mountedLiveOutputs.add(output);
+        if (visible) this.mountedLiveOutputs.add(output);
+      } else {
+        // A display update can replace a live model with static content.
+        this.mountedLiveOutputs.delete(output);
+        if (!visible) continue;
       }
       rows.push(
         <OutputDisplay
-          key={output._id ?? index}
+          key={output._viewId ?? output._id ?? index}
           className={visible ? "scroll-list-item" : ""}
           hidden={!visible}
           output={output}

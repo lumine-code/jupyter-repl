@@ -789,6 +789,38 @@ describe("measuring after attachment", () => {
     assert.equal(invalidations.mock.callCount(), 2);
   });
 
+  it("does not remeasure an attached bubble for text beyond its visible limit", async (t) => {
+    const { editor, view } = await openResults(t);
+    const get = lumine.config.get.bind(lumine.config);
+    let limit = 8;
+    t.mock.method(lumine.config, "get", (key, ...args) =>
+      key === "jupyter-repl.outputMaxLength" ? limit : get(key, ...args),
+    );
+    globalThis.attachToDOM(view.element);
+    const invalidations = t.mock.method(
+      editor.element,
+      "invalidateBlockDecorationDimensions",
+      () => {},
+    );
+    view.outputStore.appendOutput(stream("first\nsecond\n"));
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    await lumine.views.getNextUpdatePromise();
+    assert.equal(invalidations.mock.callCount(), 1);
+    const renders = t.mock.method(view.component, "render");
+    for (let i = 0; i < 100; i++) view.outputStore.appendOutput(stream("more\n"));
+    await lumine.views.getNextUpdatePromise();
+    assert.equal(renders.mock.callCount(), 0);
+    assert.equal(invalidations.mock.callCount(), 1);
+    limit = 0;
+    view.outputStore.appendOutput(stream("last"));
+    etch.updateSync(view.component);
+    view.component.afterRender();
+    assert.equal(invalidations.mock.callCount(), 2);
+    assert.ok(view.element.textContent.includes("last"));
+    await lumine.views.getNextUpdatePromise();
+  });
+
   it("measures an attached bubble synchronously, in the frame that grew it", async (t) => {
     // The editor's own resize observer fires after paint, so left to it every
     // visible result pushed the content for one frame before the anchored

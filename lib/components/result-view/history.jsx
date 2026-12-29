@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable } = require("lumine");
-const { renderDisplay } = require("./display");
+const { displayContent } = require("./display");
 const { outputFontSize } = require("./output-actions");
 
 /**
@@ -70,13 +70,20 @@ class History {
     // Etch keeps one element per component, so an empty history renders an
     // empty container rather than nothing at all.
     if (!output) {
+      this.content = null;
       return <div className="history output-area" />;
     }
 
+    this.content = displayContent(
+      this.content,
+      output,
+      lumine.config.get("jupyter-repl.outputMaxLength"),
+    );
     return (
       <div className="history output-area">
         {this.renderSlider()}
         <div
+          key={output._viewId ?? output._id}
           className="multiline-container native-key-bindings"
           tabIndex={-1}
           style={{ fontSize: outputFontSize() }}
@@ -87,7 +94,7 @@ class History {
             "data-wrap-output": String(lumine.config.get("jupyter-repl.wrapOutput") ?? true),
           }}
         >
-          {renderDisplay(output)}
+          {this.content.node}
         </div>
       </div>
     );

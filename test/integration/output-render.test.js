@@ -564,21 +564,71 @@ describe("vega lifecycle", () => {
       mediaType: "application/vnd.vegalite.v6+json",
       spec: { mark: "bar" },
     });
-    await Promise.resolve();
-    await Promise.resolve();
-
+    await globalThis.waitForFrames(() => callCount === 1, {
+      description: "first Vega request",
+    });
     await component.update({
       mediaType: "application/vnd.vegalite.v6+json",
       spec: { mark: "line" },
     });
     resolveFirst(firstResult);
-    await Promise.resolve();
-    await Promise.resolve();
-
-    assert.ok(firstResult.finalize.mock.callCount() > 0);
+    await globalThis.waitForFrames(() => firstResult.finalize.mock.callCount() > 0, {
+      description: "retiring the superseded Vega chart",
+    });
+    assert.equal(firstResult.finalize.mock.callCount(), 1);
     assert.equal(component.embedResult, secondResult);
     component.destroy();
-    assert.ok(secondResult.finalize.mock.callCount() > 0);
+    assert.equal(secondResult.finalize.mock.callCount(), 1);
+  });
+
+  it("keeps the previous chart visible until the latest specification is ready", async (t) => {
+    const first = { finalize: t.mock.fn() };
+    const last = { finalize: t.mock.fn() };
+    const finish = Promise.withResolvers();
+    const drawn = [];
+    const embedder = (anchor, spec) => {
+      drawn.push(spec.mark);
+      anchor.textContent = spec.mark;
+      if (spec.mark === "bar") return first;
+      return finish.promise;
+    };
+    t.mock.method(vegaRuntime, "load", () => Promise.resolve(embedder));
+    const mediaType = "application/vnd.vegalite.v6+json";
+    const component = new VegaEmbed({ mediaType, spec: { mark: "bar" } });
+    t.after(() => component.destroy());
+    const host = component.element;
+    host.style.width = "320px";
+    globalThis.attachToDOM(host);
+    await globalThis.waitForFrames(() => component.embedResult === first, {
+      description: "initial Vega chart",
+    });
+    const bar = host.firstElementChild;
+    const height = host.offsetHeight;
+    assert.ok(height > 0);
+
+    const skipped = component.update({ mediaType, spec: { mark: "point" } });
+    const latest = component.update({ mediaType, spec: { mark: "line" } });
+    await globalThis.waitForFrames(() => drawn.length > 1, {
+      description: "replacement Vega chart",
+    });
+    const line = component.refs.anchor;
+    assert.deepEqual(drawn, ["bar", "line"]);
+    assert.ok(bar === host.firstElementChild, "The old chart must remain mounted");
+    assert.equal(getComputedStyle(bar).visibility, "visible");
+    assert.equal(first.finalize.mock.callCount(), 0);
+    assert.equal(host.offsetHeight, height);
+    assert.equal(line.clientWidth, 320);
+    assert.equal(line.inert, true);
+    assert.equal(getComputedStyle(line).visibility, "hidden");
+
+    finish.resolve(last);
+    await Promise.all([skipped, latest]);
+    assert.equal(first.finalize.mock.callCount(), 1);
+    assert.equal(last.finalize.mock.callCount(), 0);
+    assert.ok(line === host.firstElementChild, "The prepared chart must be revealed in place");
+    assert.equal(host.childElementCount, 1);
+    assert.equal(line.inert, false);
+    assert.equal(getComputedStyle(line).visibility, "visible");
   });
 
   it("shows a load error with the bundle's plain-text fallback", async (t) => {
@@ -592,10 +642,9 @@ describe("vega lifecycle", () => {
       spec: { mark: "bar" },
       fallback: "chart fallback",
     });
-    await Promise.resolve();
-    await Promise.resolve();
-    etch.updateSync(component);
-
+    await globalThis.waitForFrames(() => component.element.querySelector(".output-vega-error"), {
+      description: "Vega error fallback",
+    });
     assert.ok(component.element.textContent.includes("cannot load Vega"));
     assert.ok(component.element.textContent.includes("chart fallback"));
     component.destroy();
@@ -752,6 +801,15 @@ describe("output scroll list", () => {
       etch.updateSync(list);
       assert.equal(list.element.contains(widgetRow), true);
       assert.equal(widgetRow.hidden, false);
+
+      list.showOlder();
+      etch.updateSync(list);
+      outputs[79].data = { "text/plain": "static replacement" };
+      etch.updateSync(list);
+      assert.equal(list.element.contains(widgetRow), false);
+      list.showLatest();
+      etch.updateSync(list);
+      assert.ok(list.element.textContent.includes("static replacement"));
     } finally {
       list.destroy();
     }

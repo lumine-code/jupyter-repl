@@ -1,6 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { renderOutput } = require("../output");
+const { streamPrefixVersion } = require("../../output/output-utils");
 const { renderOptionsForOutput } = require("../../traceback/traceback-context");
 const media = require("../output/media");
 const { plotlyRenderer, plotlyHtmlRenderer } = require("./plotly");
@@ -49,35 +50,55 @@ function renderDisplay(output, options) {
   return renderOutput(output, MEDIA_RENDERERS, { ...renderOptionsForOutput(output), ...options });
 }
 
-// Etch preserves keyed entries. Compare the fields that can change in place
-// so a growing stream updates its row without formatting older MIME bundles.
+// Each mounted view owns its vnode. Etch can skip the entire subtree while
+// the visible text is unchanged, including ANSI runs and live plot hosts.
+function displayContent(previous, output, maxLength) {
+  const truncated =
+    output.output_type === "stream" && maxLength > 0 && output.text?.length > maxLength;
+  const version = truncated ? streamPrefixVersion(output, maxLength) : null;
+  if (
+    previous?.output === output &&
+    previous.maxLength === maxLength &&
+    previous.data === output.data &&
+    previous.metadata === output.metadata &&
+    ((version != null && previous.version === version) || previous.text === output.text)
+  )
+    return previous;
+  return {
+    output,
+    maxLength,
+    version,
+    text: output.text,
+    data: output.data,
+    metadata: output.metadata,
+    node: renderDisplay(output),
+  };
+}
+
 class OutputDisplay {
   constructor(props) {
-    this.setOutput(props);
+    this.content = displayContent(null, props.output, props.maxLength);
     this.className = props.className;
     this.hidden = props.hidden;
     etch.initialize(this);
   }
 
-  setOutput({ output, maxLength }) {
-    this.output = output;
-    this.maxLength = maxLength;
-    this.text = output.text;
-    this.data = output.data;
-    this.metadata = output.metadata;
-    this.renderedOutput = renderDisplay(output);
+  stillTruncated(output) {
+    const previous = this.content;
+    return (
+      previous.version != null &&
+      output === previous.output &&
+      output.text.length > previous.maxLength &&
+      streamPrefixVersion(output, previous.maxLength) === previous.version &&
+      lumine.config.get("jupyter-repl.outputMaxLength") === previous.maxLength
+    );
   }
 
   update(props) {
     const { output, className, hidden, maxLength } = props;
-    const contentChanged =
-      output !== this.output ||
-      maxLength !== this.maxLength ||
-      output.text !== this.text ||
-      output.data !== this.data ||
-      output.metadata !== this.metadata;
-    if (!contentChanged && className === this.className && hidden === this.hidden) return;
-    if (contentChanged) this.setOutput(props);
+    const content = displayContent(this.content, output, maxLength);
+    if (content === this.content && className === this.className && hidden === this.hidden) return;
+    this.content = content;
     this.className = className;
     this.hidden = hidden;
     etch.updateSync(this);
@@ -86,7 +107,7 @@ class OutputDisplay {
   render() {
     return (
       <div className={this.className} hidden={this.hidden}>
-        {this.renderedOutput}
+        {this.content.node}
       </div>
     );
   }
@@ -101,5 +122,6 @@ module.exports = {
   SUPPORTED_MEDIA_TYPES,
   isTextOutputOnly,
   renderDisplay,
+  displayContent,
   OutputDisplay,
 };

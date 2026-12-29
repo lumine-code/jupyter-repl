@@ -80,12 +80,13 @@ describe("output store events", () => {
 
   it("announces a deferred clear and its replacement as one settled update", () => {
     store.appendOutput({ output_type: "stream", name: "stdout", text: "old" });
-    store.appendOutput({ output_type: "clear_output", wait: true });
     const snapshots = [];
     const subscription = store.onDidUpdate(() =>
       snapshots.push({ texts: store.outputs.map((output) => output.text), index: store.index }),
     );
 
+    store.appendOutput({ output_type: "clear_output", wait: true });
+    assert.deepEqual(snapshots, []);
     store.appendOutput({ output_type: "stream", name: "stdout", text: "new" });
 
     assert.deepEqual(snapshots, [{ texts: ["new"], index: 0 }]);

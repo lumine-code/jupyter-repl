@@ -73,6 +73,15 @@ function finalizeResult(result) {
   }
 }
 
+// Vega clears its target before drawing and measures it for responsive specs.
+// Give the pending chart a real box without resizing the visible result.
+const PENDING_STYLE = {
+  position: "absolute",
+  inset: "0",
+  visibility: "hidden",
+  overflow: "clip",
+};
+
 /** Embeds one Vega spec and owns every asynchronous result it creates. */
 class VegaEmbed {
   constructor(props) {
@@ -81,20 +90,30 @@ class VegaEmbed {
     this.embedResult = null;
     this.destroyed = false;
     this.renderToken = 0;
+    this.visibleToken = null;
     etch.initialize(this);
     this.callEmbedder();
   }
 
   render() {
+    const replacing = this.visibleToken !== null && this.visibleToken !== this.renderToken;
     return (
-      <div className="output-vega">
+      <div className="output-vega" style={{ position: "relative" }}>
         {this.embedError ? (
           <div className="output-vega-error" style={ERROR_STYLE}>
             <div>{this.embedError.message || String(this.embedError)}</div>
             {this.props.fallback ? <pre className="output-text">{this.props.fallback}</pre> : null}
           </div>
         ) : null}
-        <div ref="anchor" key={this.renderToken} />
+        {replacing ? <div key={this.visibleToken} style={{}} /> : null}
+        {this.embedError ? null : (
+          <div
+            ref="anchor"
+            key={this.renderToken}
+            style={replacing ? PENDING_STYLE : {}}
+            inert={replacing}
+          />
+        )}
       </div>
     );
   }
@@ -103,9 +122,7 @@ class VegaEmbed {
     const anchor = this.refs.anchor;
     if (!anchor || this.destroyed) return;
 
-    const token = ++this.renderToken;
-    this.finalize();
-    this.embedError = null;
+    const token = this.renderToken;
 
     try {
       const result = await embed(
@@ -119,13 +136,20 @@ class VegaEmbed {
         finalizeResult(result);
         return;
       }
+      const previous = this.embedResult;
       this.embedResult = result;
-      this.props.resultHandler?.(result);
+      this.visibleToken = token;
+      if (previous) {
+        etch.updateSync(this);
+        finalizeResult(previous);
+      }
+      if (token === this.renderToken) this.props.resultHandler?.(result);
     } catch (error) {
       if (this.destroyed || token !== this.renderToken) return;
       this.embedError = error;
+      this.finalize();
+      etch.updateSync(this);
       this.props.errorHandler?.(error);
-      return etch.update(this);
     }
   }
 
@@ -135,17 +159,18 @@ class VegaEmbed {
     if (!changed) return Promise.resolve();
 
     // Invalidate an import/embed already in flight before yielding to etch.
-    this.renderToken++;
+    const token = ++this.renderToken;
     this.embedError = null;
-    this.finalize();
-    return etch.update(this).then(() => this.callEmbedder());
+    return etch.update(this).then(() => {
+      if (token === this.renderToken) return this.callEmbedder();
+    });
   }
 
   finalize() {
-    if (this.embedResult) {
-      finalizeResult(this.embedResult);
-      this.embedResult = null;
-    }
+    const result = this.embedResult;
+    this.embedResult = null;
+    this.visibleToken = null;
+    finalizeResult(result);
   }
 
   destroy() {

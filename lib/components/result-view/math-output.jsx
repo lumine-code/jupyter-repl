@@ -67,6 +67,7 @@ class MathOutput {
     } catch (error) {
       if (signal.aborted) return;
       console.error(`[jupyter-repl] Failed to render text/${format}`, error);
+      this.result = null;
       this.failed = true;
     }
     return etch.update(this);
@@ -104,8 +105,12 @@ class MathOutput {
     this.request?.abort();
     this.props = props;
     this.failed = false;
-    this.result = null;
-    etch.update(this);
+    // Keep an already typeset formula in place while its replacement is
+    // pending. A new format or session starts with its own loading state.
+    if (this.result == null || format !== props.format || lifetime !== props.lifetime) {
+      this.result = null;
+      etch.update(this);
+    }
     return (this.ready = this.load());
   }
 
