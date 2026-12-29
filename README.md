@@ -7,7 +7,7 @@ Supports Python, R, JavaScript, and other languages with rich output including p
 ## Features
 
 - **Interactive execution**: run lines, selections, or automatically detected code blocks with inline results, multiple cursors, and smart Python/bracket/fold detection. Choosing None as the source grammar pauses source execution and removes inline results while existing kernels and standalone consoles remain available.
-- **Rich media output**: renders Plotly, Vega, Bokeh and Panel charts, images, audio, video, HTTP(S) frames, safe HTML, Markdown, and LaTeX inline.
+- **Rich media output**: renders Plotly, Vega, Bokeh and Panel charts, images, audio, video, HTTP(S) frames, safe HTML, Markdown with inline and display math, and LaTeX.
 - **Jupyter widgets**: renders core `ipywidgets`, `interact`, output widgets and ipympl against the kernel, with custom anywidget modules in isolated frames.
 - **Kernel intelligence**: autocomplete, object introspection, Python runtime source navigation through hyperclick, and a shared namespace with one kernel per language across files.
 - **Kernel management**: starts local kernels, adds remote gateways by name and base URL, connects to them, and interrupts, restarts or shuts them down.

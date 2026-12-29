@@ -51,7 +51,7 @@ describe("MathJax kernel warm-up", () => {
     assert.equal(warmMathJax.mock.callCount(), 0);
   });
 
-  it("prepares one worker for all kernels after the registration event", async () => {
+  it("prepares one session for all kernels after the registration event", async () => {
     observe();
     events.emit("kernel", {});
     events.emit("kernel", {});
@@ -83,7 +83,7 @@ describe("MathJax kernel warm-up", () => {
     assert.equal(lumine.notifications.addWarning.mock.callCount(), 0);
   });
 
-  it("does not start a queued worker after the package generation changes", async () => {
+  it("does not warm the session after the package generation changes", async () => {
     observe();
     events.emit("kernel", {});
     current = false;
@@ -91,7 +91,7 @@ describe("MathJax kernel warm-up", () => {
     assert.equal(warmMathJax.mock.callCount(), 0);
   });
 
-  it("disposes the worker and cancels pending warm-up when the window is destroyed", async () => {
+  it("disposes the session and cancels pending warm-up when the window is destroyed", async () => {
     observe();
     events.emit("kernel", {});
     destroyWindow();
@@ -108,13 +108,18 @@ describe("MathJax kernel warm-up", () => {
 });
 
 describe("MathJax package lifetime", () => {
-  let pack, store, workerConstruction;
+  let pack, store, createSession, session;
 
   beforeEach(async (t) => {
     if (lumine.packages.isPackageLoaded(PACKAGE_NAME)) {
       await lumine.packages.unloadPackage(PACKAGE_NAME);
     }
-    workerConstruction = t.mock.method(window, "Worker");
+    session = {
+      warm: t.mock.fn(async () => {}),
+      renderLatexRuns: t.mock.fn(async () => []),
+      dispose: t.mock.fn(),
+    };
+    createSession = t.mock.method(lumine.tools.math, "createSession", () => session);
     pack = await lumine.packages.startPackage(PACKAGE_PATH);
     store = requirePackage("./lib/store");
   });
@@ -125,45 +130,42 @@ describe("MathJax package lifetime", () => {
     }
   });
 
-  it("does not create a worker when activated without a kernel", () => {
+  it("does not request a math session when activated without a kernel", () => {
     assert.equal(pack.mainActivated, true);
-    assert.equal(workerConstruction.mock.callCount(), 0);
+    assert.equal(createSession.mock.callCount(), 0);
   });
 
-  it("warms the current client on kernel registration and disposes it on deactivation", async (t) => {
-    const client = requirePackage("./lib/output/mathjax-client");
-    t.mock.method(client, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
-    t.mock.method(client, "disposeMathJax", () => {});
+  it("uses the warmed session for LaTeX and releases it once on deactivation", async () => {
     store.emitter.emit("did-add-kernel", {});
     await Promise.resolve();
-    assert.equal(client.warmMathJax.mock.callCount(), 1);
+    await requirePackage("./lib/output/math-session").renderLatexRuns("$x$");
+    assert.equal(createSession.mock.callCount(), 1);
+    assert.deepEqual(createSession.mock.calls[0].arguments, [{ inlineBreaks: true }]);
+    assert.equal(session.warm.mock.callCount(), 1);
+    assert.equal(session.renderLatexRuns.mock.callCount(), 1);
     await lumine.packages.deactivatePackage(PACKAGE_NAME);
-    assert.ok(client.disposeMathJax.mock.callCount() > 0);
+    assert.equal(session.dispose.mock.callCount(), 1);
   });
 
-  it("disposes a client first used by kernel-free output", async (t) => {
-    const client = requirePackage("./lib/output/mathjax-client");
-    t.mock.method(client, "disposeMathJax", () => {});
+  it("disposes a session first used by kernel-free output", async () => {
     assert.equal(store.runningKernels.length, 0);
+    await requirePackage("./lib/output/math-session").renderLatexRuns("$x$");
+    assert.equal(createSession.mock.callCount(), 1);
     await lumine.packages.deactivatePackage(PACKAGE_NAME);
-    assert.ok(client.disposeMathJax.mock.callCount() > 0);
+    assert.equal(session.dispose.mock.callCount(), 1);
   });
 
-  it("does not retain the old warm-up observer across package generations", async (t) => {
+  it("does not retain the old warm-up observer across package generations", async () => {
     const oldStore = store;
-    const oldClient = requirePackage("./lib/output/mathjax-client");
-    t.mock.method(oldClient, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
     await lumine.packages.unloadPackage(PACKAGE_NAME);
     pack = await lumine.packages.startPackage(PACKAGE_PATH);
     store = requirePackage("./lib/store");
-    const client = requirePackage("./lib/output/mathjax-client");
-    t.mock.method(client, "warmMathJax", globalThis.mockResult.value(Promise.resolve()));
     oldStore.emitter.emit("did-add-kernel", {});
     await Promise.resolve();
-    assert.equal(oldClient.warmMathJax.mock.callCount(), 0);
-    assert.equal(client.warmMathJax.mock.callCount(), 0);
+    assert.equal(createSession.mock.callCount(), 0);
     store.emitter.emit("did-add-kernel", {});
     await Promise.resolve();
-    assert.equal(client.warmMathJax.mock.callCount(), 1);
+    assert.equal(createSession.mock.callCount(), 1);
+    assert.equal(session.warm.mock.callCount(), 1);
   });
 });

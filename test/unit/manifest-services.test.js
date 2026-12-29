@@ -18,6 +18,11 @@ describe("the services this package declares", () => {
     );
   });
 
+  it("uses the editor's MathJax installation", () => {
+    assert.equal(manifest.dependencies["@mathjax/src"], undefined);
+    assert.equal(manifest.devDependencies["@mathjax/src"], undefined);
+  });
+
   it("provides the execution pipeline the cell commands moved onto", () => {
     // Every jupyter-cells run command and jupyter-view's toolbar dispatch
     // through this; a typo here strands both packages silently.

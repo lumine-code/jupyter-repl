@@ -854,6 +854,17 @@ describe("the copy action", () => {
 
     globalThis.assertCalledWith(lumine.clipboard.write, "$x^2$");
   });
+
+  it("copies the Markdown source of a math-only notebook result", async (t) => {
+    t.mock.method(lumine.clipboard, "write", () => {});
+    const output = {
+      output_type: "display_data",
+      data: { "text/markdown": ["$$\n", "x^2\n", "$$"] },
+    };
+    assert.equal(actions.hasCopyableContent([output]), true);
+    await actions.copyToClipboard(document.createElement("div"), [output]);
+    globalThis.assertCalledWith(lumine.clipboard.write, "$$\nx^2\n$$");
+  });
 });
 
 describe("a bubble whose content resizes itself", () => {

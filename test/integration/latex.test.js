@@ -1,24 +1,23 @@
-const { describe, before, beforeEach, after, it } = require("node:test");
+const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 const requireCurrent = createRequire(path.join(__dirname, "../..", "package.json"));
 
-// These renders cross the production WebWorker boundary, including its
+// These renders cross Lumine's production worker boundary, including its
 // MathJax initialization, serial conversion queue, and dynamic font loader.
 // MathJax renders TeX errors as SVG too, so merely finding an SVG does not
 // prove a successful render.
-describe("LaTeX MathJax rendering in a persistent worker", () => {
+describe("LaTeX rendering in the shared Jupyter session", () => {
   let renderLatexRuns, warmMathJax, disposeMathJax;
 
-  before(() => requireCurrent("./lib/output/mathjax-client").disposeMathJax());
   beforeEach(() => {
-    // A preceding lifecycle suite can have unloaded the package's modules.
+    // The test runner replaces the environment and its math client per case.
     ({ renderLatexRuns, warmMathJax, disposeMathJax } = requireCurrent(
-      "./lib/output/mathjax-client",
+      "./lib/output/math-session",
     ));
   });
-  after(() => disposeMathJax());
+  afterEach(() => disposeMathJax());
 
   const soleMath = (runs) => {
     assert.equal(runs.length, 1);
@@ -195,7 +194,7 @@ describe("LaTeX MathJax rendering in a persistent worker", () => {
     assert.deepEqual(glyphs(macro), glyphs(explicit));
   });
 
-  it("keeps SVG font references local and IDs distinct after worker replacement", async () => {
+  it("keeps SVG font references local and IDs distinct after session replacement", async () => {
     const first = clean(soleMath(await renderLatexRuns("$\\mathbb{R}+x$")));
     disposeMathJax();
     const second = clean(soleMath(await renderLatexRuns("$\\mathbb{R}+x$")));

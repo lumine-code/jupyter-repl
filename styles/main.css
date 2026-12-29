@@ -140,12 +140,12 @@
   audio {
     display: block;
   }
+}
 
-  /* MathJax output. The renderer injects bare <svg> elements — the
-     mjx-container wrapper and the document stylesheet MathJax attaches to it
-     are not used — so the container rules the SVGs rely on are restated here,
-     scoped and theme-aware. */
-  .output-latex {
+/* jupyter.output also renders in notebooks and panels outside .jupyter-repl.
+   The LaTeX renderer uses bare SVGs without MathJax's document stylesheet. */
+.jupyter-math {
+  &.output-latex {
     .latex-text {
       white-space: pre-wrap;
     }
@@ -181,7 +181,7 @@
        Without these rules every breakpoint inside a formula shows that space
        at the surrounding font's full width, which reads as "spaces in
        equations are too big". Values restated from MathJax's SvgMath.styles;
-       test/unit/latex-styles.test.js pins them against the installed MathJax. */
+       test/integration/latex-loading.test.js checks rendered spacing. */
     mjx-break {
       white-space: normal;
       line-height: 0;
@@ -244,8 +244,19 @@
     }
   }
 
-  /* MathJax itself failed to load — the raw source shows instead. */
-  .output-latex-error code {
+  .lumine-math-inline svg {
+    display: inline-block;
+  }
+
+  .lumine-math-display svg {
+    margin-inline: auto;
+  }
+}
+
+.jupyter-repl {
+  /* If rendering fails the original source stays readable. */
+  .output-latex-error code,
+  .output-markdown-error code {
     color: var(--text-color-error);
   }
 
@@ -747,9 +758,8 @@ autocomplete-suggestion-list.select-list.popover-list .suggestion-description {
   display: none;
 }
 
-/* Kernel execution and MathJax rendering use the same waiting animation.
-   The LaTeX selector also reaches outputs rendered by other Jupyter views. */
-:is(.jupyter-repl .spinner, .output-latex-loading.spinner) {
+/* Other Jupyter views can also mount the math renderers. */
+:is(.jupyter-repl .spinner, .output-latex-loading.spinner, .output-markdown-loading.spinner) {
   padding: 0 0.5em;
   height: 1.2em;
 
@@ -783,13 +793,15 @@ autocomplete-suggestion-list.select-list.popover-list .suggestion-description {
   }
 }
 
-.output-latex-loading {
+.output-latex-loading,
+.output-markdown-loading {
   display: inline-block;
 }
 
 /* Respect reduced motion while retaining visible status indicators. */
 @media (prefers-reduced-motion: reduce) {
-  :is(.jupyter-repl .spinner, .output-latex-loading.spinner) > div {
+  :is(.jupyter-repl .spinner, .output-latex-loading.spinner, .output-markdown-loading.spinner)
+    > div {
     animation: none;
   }
 }

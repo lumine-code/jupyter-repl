@@ -5,9 +5,8 @@ const { renderOptionsForOutput } = require("../../traceback/traceback-context");
 const media = require("../output/media");
 const { plotlyRenderer, plotlyHtmlRenderer } = require("./plotly");
 const { vegaRenderer } = require("./vega");
-const { markdownRenderer } = require("./markdown");
+const { markdownRenderer, latexRenderer } = require("./math-output");
 const { htmlRenderer } = require("./html");
-const { latexRenderer } = require("./latex");
 const { widgetRenderer } = require("./widget");
 const { bokehRenderer, BOKEH_LOAD, BOKEH_EXEC, PANEL_LOAD, PANEL_EXEC } = require("./bokeh");
 const {

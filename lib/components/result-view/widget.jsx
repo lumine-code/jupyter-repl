@@ -11,9 +11,8 @@ const { managerForModelId } = require("../../widgets/widget-registry");
 
 // The widget bundle, loaded on first use. Function-body, like plotly.jsx and
 // vega.jsx: test/integration/manifest-services.test.js fails on a top-level require of it,
-// and a window that never opens a kernel should never parse 700 KB. No dynamic
-// import ceremony as in latex.jsx, because by the time a widget-view output
-// reaches a renderer a manager exists, and building one already loaded this —
+// and a window that never opens a kernel should never parse 700 KB. By the time
+// a widget view reaches a renderer, building the manager already loaded this —
 // the require is a cache hit. Without a manager the renderer declines instead.
 let luminoRuntime = null;
 function lumino() {
