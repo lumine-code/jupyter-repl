@@ -10,65 +10,64 @@ const TICK_MS = 50;
 
 class StatusBar {
   constructor({ store, container }) {
-    this.store = store;
     this.container = container;
     this.timerWindow = container?.ownerDocument.defaultView ?? window;
-    this.elapsedMs = 0;
     this.timerId = null;
     this.kernelSubscription = null;
     this.disabled = Boolean(lumine.config.get("jupyter-repl.statusBarDisable"));
     this.showKernelInfo = Boolean(lumine.config.get("jupyter-repl.statusBarKernelInfo"));
+    this.kernel = this.disabled ? null : store.kernel;
+    this.elapsed = this.elapsedSinceStart();
 
     etch.initialize(this);
+    this.writeAfterUpdate();
 
     this.disposables = new CompositeDisposable(
-      lumine.config.observe("jupyter-repl.statusBarDisable", (value) => {
-        this.disabled = Boolean(value);
-        etch.update(this);
+      lumine.config.onDidChange("jupyter-repl.statusBarDisable", ({ newValue }) => {
+        this.disabled = Boolean(newValue);
+        this.watchCurrentKernel(this.disabled ? null : store.kernel);
       }),
-      lumine.config.observe("jupyter-repl.statusBarKernelInfo", (value) => {
-        this.showKernelInfo = Boolean(value);
-        etch.update(this);
+      lumine.config.onDidChange("jupyter-repl.statusBarKernelInfo", ({ newValue }) => {
+        this.showKernelInfo = Boolean(newValue);
+        if (this.kernel) etch.update(this);
       }),
-      this.store.onDidChangeCurrentKernel(() => this.watchCurrentKernel()),
+      store.onDidChangeCurrentKernel(() => {
+        if (!this.disabled) this.watchCurrentKernel(store.kernel);
+      }),
       new Disposable(() => this.stopTimer()),
       new Disposable(() => this.kernelSubscription?.dispose()),
     );
 
-    this.watchCurrentKernel();
+    this.watchCurrentKernel(this.kernel);
   }
 
-  // Follow whichever kernel the store currently reports, so the tile tracks the
-  // active editor. Each kernel has its own status emitter, so the subscription
-  // moves with it.
-  watchCurrentKernel() {
+  // Resolving the kernel can query a detached editor's embedded grammar.
+  // Do that when the binding changes, never on a timer tick or during render.
+  watchCurrentKernel(kernel) {
     this.kernelSubscription?.dispose();
-    const kernel = this.store.kernel;
+    this.kernel = kernel;
     this.kernelSubscription = kernel ? kernel.onDidChangeStatus(() => this.syncTimer()) : null;
     this.syncTimer();
   }
 
   syncTimer() {
-    const kernel = this.store.kernel;
-    if (!kernel || kernel.executionState !== "busy") {
+    if (this.kernel?.executionState !== "busy") {
       this.stopTimer();
-    } else if (!this.timerId) {
-      this.startTimer();
+    } else {
+      this.elapsed = this.elapsedSinceStart();
+      this.timerId ??= this.timerWindow.setInterval(() => {
+        // After the first minute the displayed precision drops to seconds.
+        const elapsed = this.elapsedSinceStart();
+        if (elapsed === this.elapsed) return;
+        this.elapsed = elapsed;
+        etch.update(this);
+      }, TICK_MS);
     }
     etch.update(this);
   }
 
-  startTimer() {
-    this.stopTimer();
-    this.elapsedMs = this.elapsedSinceStart();
-    this.timerId = this.timerWindow.setInterval(() => {
-      this.elapsedMs = this.elapsedSinceStart();
-      etch.update(this);
-    }, TICK_MS);
-  }
-
   stopTimer() {
-    if (this.timerId) {
+    if (this.timerId !== null) {
       this.timerWindow.clearInterval(this.timerId);
       this.timerId = null;
     }
@@ -77,8 +76,8 @@ class StatusBar {
   // The kernel owns the start time, so the count survives the tile re-rendering
   // for an unrelated reason (a config change, another kernel finishing).
   elapsedSinceStart() {
-    const startTime = this.store.kernel?.executionStartTime;
-    return startTime ? Date.now() - startTime : 0;
+    const startTime = this.kernel?.executionStartTime;
+    return formatElapsedTime(startTime ? Date.now() - startTime : 0);
   }
 
   // Every segment is kernel-wide: the state, the count, and the timer follow
@@ -88,22 +87,12 @@ class StatusBar {
     const isBusy = kernel.executionState === "busy";
     const segments = [kernel.displayName, kernel.executionState];
 
-    if (this.showKernelInfo) {
-      segments.push(kernel.executionCount);
-      if (isBusy) {
-        segments.push(formatElapsedTime(this.elapsedMs));
-      } else if (kernel.executionCount !== 0) {
-        segments.push(kernel.lastExecutionTime);
-      }
-    } else if (isBusy) {
-      segments.push(formatElapsedTime(this.elapsedMs));
-    }
+    if (this.showKernelInfo) segments.push(kernel.executionCount);
+    if (isBusy) segments.push(this.elapsed);
+    else if (this.showKernelInfo && kernel.executionCount !== 0)
+      segments.push(kernel.lastExecutionTime);
 
     return segments.join(" | ");
-  }
-
-  get isHidden() {
-    return this.disabled || !this.store.kernel;
   }
 
   render() {
@@ -112,15 +101,15 @@ class StatusBar {
     // writeAfterUpdate. A span rather than an anchor: this is the tile's
     // content, and nothing here is a link. The click listener belongs to the
     // tile, not here — this span is only as tall as its text.
-    const kernel = this.isHidden ? null : this.store.kernel;
-    return <span>{kernel ? this.segments(kernel) : ""}</span>;
+    return <span>{this.kernel ? this.segments(this.kernel) : ""}</span>;
   }
 
   // A DOM write that belongs to the surrounding tile rather than to this
   // component's own tree, so etch runs it after the patch.
   writeAfterUpdate() {
     if (this.container) {
-      this.container.style.display = this.isHidden ? "none" : "";
+      const display = this.kernel ? "" : "none";
+      if (this.container.style.display !== display) this.container.style.display = display;
     }
   }
 

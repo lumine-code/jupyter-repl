@@ -136,17 +136,19 @@ describe("store kernel tracking", () => {
     assert.equal(store.kernel, kernel);
   });
 
-  it("maps a declared plugin wrapper back to the kernel it wraps", () => {
+  it("maps a declared plugin wrapper without creating sessions for unrelated kernels", (t) => {
     // Another package only ever holds wrappers, and consumers inside this one
     // expect the internal kernel, so the wrapper must not escape.
     const kernel = fakeKernel();
     const wrapper = {};
     kernel.getPluginWrapper = () => wrapper;
-    store.runningKernels = [kernel];
+    const unrelated = { ...fakeKernel(), pluginWrapper: null, getPluginWrapper: t.mock.fn() };
+    store.runningKernels = [unrelated, kernel];
 
     store.updateActivePaneItem({ getJupyterKernel: () => wrapper });
 
     assert.equal(store.kernel, kernel);
+    assert.equal(unrelated.getPluginWrapper.mock.callCount(), 0);
   });
 
   it("answers null for a declared kernel it does not know", () => {

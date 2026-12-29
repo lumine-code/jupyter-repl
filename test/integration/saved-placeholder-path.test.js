@@ -66,6 +66,7 @@ describe("Kernel bindings for saved placeholder-shaped paths", () => {
       kernel = bind(editor);
     editor.destroy();
     assert.ok(store.getFilesForKernel(kernel).includes(file));
+    assert.ok(!store.fileDisposers.get(file).editor, "The file watcher should release the editor");
   });
   it("keeps a saved placeholder-shaped basename bound after the editor is closed", async () => {
     const editor = await openSaved("Unsaved Editor 12345.py"),
@@ -113,6 +114,8 @@ describe("Kernel bindings for saved placeholder-shaped paths", () => {
       const saved = path.join(directory, name);
       await editor.saveAs(saved);
       assert.equal(store.kernelMapping.has(placeholder), false);
+      assert.equal(store.fileDisposers.has(placeholder), false);
+      assert.ok(!store.fileDisposers.get(saved).editor, "Saved bindings should only own the path");
       assert.ok(store.getFilesForKernel(kernel).includes(saved));
       editor.destroy();
       assert.ok(store.getFilesForKernel(kernel).includes(saved));

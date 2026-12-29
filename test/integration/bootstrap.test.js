@@ -32,6 +32,45 @@ describe("jupyter-repl bootstrap", () => {
     assert.equal(pack.mainActivated, true);
   });
 
+  it("rebinds the current pane and its kernel notifications on reactivation", async () => {
+    const { Emitter } = require("lumine");
+    const events = new Emitter();
+    let declared = null;
+    const item = {
+      getTitle: () => "Kernel client",
+      element: document.createElement("div"),
+      getJupyterKernel: () => declared,
+      onDidChangeJupyterKernel: (callback) => events.on("binding", callback),
+    };
+    await lumine.workspace.open(item);
+    await lumine.packages.deactivatePackage(PACKAGE_NAME);
+    pack = await lumine.packages.activatePackage(PACKAGE_NAME);
+    const service = pack.mainModule.provideJupyterKernel();
+    const store = require("../../lib/store");
+    assert.ok(store.activePaneItem === item, "The existing center item should be active");
+    const kernel = {
+      pluginWrapper: {},
+      getPluginWrapper: () => kernel.pluginWrapper,
+      onDidChangeStatus: (callback) => events.on("status", callback),
+      destroy() {},
+    };
+    store.runningKernels = [kernel];
+    const changes = [];
+    const subscription = service.onDidChangeKernel((session) => changes.push(session));
+    try {
+      declared = kernel.pluginWrapper;
+      events.emit("binding");
+      assert.equal(service.getActiveKernel(), declared);
+      declared = null;
+      events.emit("binding");
+      assert.deepEqual(changes, [kernel.pluginWrapper, null]);
+    } finally {
+      subscription.dispose();
+      events.dispose();
+      store.runningKernels = [];
+    }
+  });
+
   it("keeps the dock cold for regular files and opens the first output URI synchronously", async (t) => {
     await lumine.packages.unloadPackage(PACKAGE_NAME);
     const load = t.mock.method(require("node:module"), "_load");

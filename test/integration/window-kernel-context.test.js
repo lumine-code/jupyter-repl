@@ -28,6 +28,43 @@ describe("window-local kernel status and command pickers", () => {
     if (directory) fs.rmSync(directory, { recursive: true, force: true });
     await lumine.workspace.discardEditorWindows();
   });
+  it("follows a pane's declared session without creating unrelated wrappers", async (t) => {
+    const WindowKernelContext = require("../../lib/kernels/window-kernel-context");
+    const events = new Emitter();
+    owner.add(events);
+    const unrelated = { pluginWrapper: null, getPluginWrapper: t.mock.fn() };
+    const selected = { pluginWrapper: {} };
+    let declared = selected.pluginWrapper;
+    const getJupyterKernel = t.mock.fn(() => declared);
+    await lumine.workspace.open({
+      getTitle: () => "Kernel panel",
+      element: document.createElement("div"),
+      getJupyterKernel,
+      onDidChangeJupyterKernel: (callback) => events.on("binding", callback),
+    });
+    const session = {
+      runningKernels: [],
+      kernelMapping: new Map(),
+      onDidChangeKernels: (callback) => events.on("kernels", callback),
+      onDidChangeCurrentKernel: (callback) => events.on("current", callback),
+    };
+    getJupyterKernel.mock.resetCalls();
+    const context = new WindowKernelContext(session, lumine.workspace.getMainWindow());
+    owner.add(context);
+    const changes = [];
+    owner.add(context.onDidChangeCurrentKernel((kernel) => changes.push(kernel)));
+    assert.equal(context.kernel, null);
+    assert.equal(getJupyterKernel.mock.callCount(), 0);
+    session.runningKernels.push(unrelated, selected);
+    events.emit("kernels");
+    assert.equal(context.kernel, selected);
+    declared = null;
+    events.emit("binding");
+    assert.equal(context.kernel, null);
+    assert.deepEqual(changes, [selected, null]);
+    assert.equal(unrelated.getPluginWrapper.mock.callCount(), 0);
+  });
+
   it("keeps the notebook kernel visible while editing its cells", async (t) => {
     await lumine.packages.activatePackage("language-python");
     await lumine.packages.activatePackage("language-json");

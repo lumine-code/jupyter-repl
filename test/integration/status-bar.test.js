@@ -149,6 +149,63 @@ describe("status bar tile", () => {
     assert.equal(container.style.display, "none");
   });
 
+  it("suspends a disabled tile and resumes with the current busy kernel", () => {
+    const first = fakeKernel({ executionState: "busy", executionStartTime: Date.now() });
+    const second = fakeKernel({
+      displayName: "R",
+      executionState: "busy",
+      executionStartTime: Date.now(),
+    });
+    const store = fakeStore(first);
+    mount(store);
+    lumine.config.set("jupyter-repl.statusBarDisable", true);
+    store.setKernel(second);
+    flush(component);
+    assert.equal(first.listenerCount(), 0);
+    assert.equal(second.listenerCount(), 0);
+    assert.equal(component.timerId, null);
+    assert.equal(component.element.textContent, "");
+
+    lumine.config.set("jupyter-repl.statusBarDisable", false);
+    flush(component);
+    assert.equal(second.listenerCount(), 1);
+    assert.notEqual(component.timerId, null);
+    assert.ok(component.element.textContent.startsWith("R | busy"));
+  });
+
+  it("uses the new busy kernel's clock immediately and skips unchanged timer renders", (t) => {
+    let now = 100000;
+    t.mock.method(Date, "now", () => now);
+    let tick;
+    t.mock.method(container.ownerDocument.defaultView, "setInterval", (callback) => {
+      tick = callback;
+      return 123;
+    });
+    t.mock.method(container.ownerDocument.defaultView, "clearInterval", () => {});
+    const first = fakeKernel({ executionState: "busy", executionStartTime: now - 1000 });
+    const second = fakeKernel({ executionState: "busy", executionStartTime: now - 61000 });
+    const store = fakeStore(first);
+    mount(store);
+    assert.ok(component.element.textContent.endsWith("1.000 sec"));
+    store.setKernel(second);
+    flush(component);
+    assert.ok(component.element.textContent.endsWith("1 min 1 sec"));
+    const update = t.mock.method(etch, "update");
+    Object.defineProperty(store, "kernel", {
+      get() {
+        throw new Error("A status tick must not resolve the editor's kernel");
+      },
+    });
+    now += 50;
+    tick();
+    assert.equal(update.mock.callCount(), 0);
+    now += 1000;
+    tick();
+    assert.equal(update.mock.callCount(), 1);
+    flush(component);
+    assert.ok(component.element.textContent.endsWith("1 min 2 sec"));
+  });
+
   it("stops its timer when destroyed", () => {
     const kernel = fakeKernel({ executionState: "busy", executionStartTime: Date.now() });
     mount(fakeStore(kernel));

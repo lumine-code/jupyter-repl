@@ -12,6 +12,19 @@ describe("passive kernel availability", () => {
     assert.equal(windowContext.mock.callCount(), 0);
   });
 
+  it("distinguishes an unbound pane from kernels without a public session", (t) => {
+    const unrelated = { pluginWrapper: null, getPluginWrapper: t.mock.fn() };
+    const selected = { pluginWrapper: {} };
+    const store = { runningKernels: [unrelated, selected], kernelMapping: new Map() };
+    const resolve = (value) => peekKernel({ store }, { item: { getJupyterKernel: () => value } });
+    assert.equal(resolve(null), null);
+    assert.equal(resolve(undefined), null);
+    assert.equal(resolve({}), null);
+    assert.equal(resolve(selected.pluginWrapper), selected);
+    assert.equal(resolve(unrelated), unrelated);
+    assert.equal(unrelated.getPluginWrapper.mock.callCount(), 0);
+  });
+
   it("uses the saved item instead of another window's current item without reading text or wrappers", (t) => {
     const first = { id: "main", transport: {}, language: "python", executionState: "idle" };
     const second = {
