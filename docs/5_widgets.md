@@ -33,6 +33,24 @@ def show(n):
 
 Anything a widget prints inside `with out:` is captured by that widget rather than appearing under the cell, so `tqdm.notebook` progress bars and `interactive_output` behave normally.
 
+## Equations in controls
+
+Use TeX in a `Label`, in control descriptions such as an `IntSlider` label, or in the text of an `HTMLMath` widget. Lumine uses its local MathJax renderer.
+
+```python
+from ipywidgets import HTMLMath, IntSlider, Label, VBox
+
+VBox([
+    Label(value=r"Length $x$"),
+    IntSlider(description=r"$n^2$"),
+    HTMLMath(value=r"<strong>Area</strong> $$A = \pi r^2$$"),
+])
+```
+
+In `HTMLMath`, keep each equation inside a single text node. The widget sanitizes HTML before rendering and leaves code samples and attributes alone. Macros stay local to each text node. Ordinary prices such as `$5 to $10` remain text. An `Output` widget uses the usual [Jupyter output renderers](jupyter.output.md) for Markdown and LaTeX.
+
+Controls keep their source text visible while equations render. A value change cancels pending work. Large or deeply nested labels fall back to their original text. Each target has a budget of 16 Ki UTF-16 units, 512 visited nodes, 32 levels of nesting, 24 text fragments containing math and 128 delimiter matches. The renderer inserts up to 512 Ki UTF-16 units of SVG per target.
+
 ## Interactive Matplotlib
 
 Install `ipympl` in the kernel's Python environment, then enable its backend before drawing a figure:

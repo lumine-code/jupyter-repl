@@ -243,7 +243,10 @@
       stroke: none;
     }
   }
+}
 
+.jupyter-math,
+.jupyter-widgets {
   .lumine-math-inline svg {
     display: inline-block;
   }
