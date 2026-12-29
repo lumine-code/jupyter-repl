@@ -16,8 +16,9 @@ class OutputLoading {
  * or as one continuous list.
  */
 class OutputArea {
-  constructor({ store }) {
+  constructor({ store, visible = true }) {
     this.store = store;
+    this.visible = visible;
     this.showHistory = true;
     this.outputSubscription = null;
 
@@ -46,10 +47,10 @@ class OutputArea {
     const outputStore = kernel?.outputStore;
     this.outputSubscription = outputStore
       ? outputStore.onDidUpdate(() => {
-          if (!this.disposables.disposed && this.previousKernel === kernel) etch.update(this);
+          if (!this.disposables.disposed && this.previousKernel === kernel) this.update();
         })
       : null;
-    etch.update(this);
+    this.update();
     if (hide) {
       // Hiding the dock may synchronously change the kernel or close this view.
       const item = lumine.workspace.getPaneItemForURI(OUTPUT_AREA_URI);
@@ -58,13 +59,15 @@ class OutputArea {
   }
 
   setHistory = () => {
+    if (this.showHistory) return;
     this.showHistory = true;
-    etch.update(this);
+    this.update();
   };
 
   setScrollList = () => {
+    if (!this.showHistory) return;
     this.showHistory = false;
-    etch.update(this);
+    this.update();
   };
 
   getOutputText(output) {
@@ -119,7 +122,14 @@ class OutputArea {
   }
 
   render() {
+    if (!this.visible) {
+      if (this.retainOutput()) return this.virtualNode;
+      this.renderedStore = null;
+      return <div className="sidebar output-area" />;
+    }
+    this.dirty = false;
     const outputStore = this.kernel?.outputStore;
+    this.renderedStore = outputStore;
     if (!outputStore?.outputs.length) {
       return (
         <div className="sidebar output-area">
@@ -143,8 +153,23 @@ class OutputArea {
     );
   }
 
+  retainOutput() {
+    return (
+      this.renderedStore?.outputs.length && this.renderedStore === this.previousKernel?.outputStore
+    );
+  }
+
+  setVisible(visible) {
+    if (this.disposables.disposed || this.visible === visible) return;
+    this.visible = visible;
+    if (visible && this.dirty) etch.updateSync(this);
+  }
+
   update() {
-    return etch.update(this);
+    this.dirty = true;
+    // Keep a hidden result and its scroll position, but release its
+    // renderer if the history is cleared or the user switches kernels.
+    if (this.visible || (this.renderedStore && !this.retainOutput())) return etch.update(this);
   }
 
   destroy() {

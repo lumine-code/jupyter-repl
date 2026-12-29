@@ -164,6 +164,53 @@ describe("restoring the Output Area pane", () => {
     assert.equal(restored.destroyed, false);
   });
 
+  it("keeps streaming history current without rendering hidden output or showing stale results", async (t) => {
+    const { Emitter } = require("lumine");
+    const OutputStore = require("../../lib/store/output");
+    const events = new Emitter();
+    const session = {
+      kernel: { outputStore: OutputStore.forDock() },
+      onDidChangeCurrentKernel: (callback) => events.on("changed", callback),
+    };
+    const append = (text) =>
+      session.kernel.outputStore.appendOutput({
+        output_type: "stream",
+        name: "stdout",
+        text,
+      });
+    globalThis.attachToDOM(lumine.workspace.getElement());
+    const item = new OutputPane(session);
+    t.after(() => {
+      item.destroy();
+      events.dispose();
+    });
+    append("first");
+    lumine.workspace.showDockItem(item);
+    const result = () => item.element.querySelector(".output-stream");
+    await globalThis.waitForFrames(() => result()?.textContent === "first");
+    const node = result();
+    const render = t.mock.method(item.component, "render");
+    lumine.workspace.hide(item);
+    for (const text of [" and", " next"]) {
+      append(text);
+      await new Promise(requestAnimationFrame);
+    }
+    assert.equal(render.mock.callCount(), 0);
+    assert.equal(result(), node);
+    lumine.workspace.showDockItem(item);
+    assert.equal(result().textContent, "first and next");
+    assert.equal(render.mock.callCount(), 1);
+    lumine.workspace.hide(item);
+    session.kernel = { outputStore: OutputStore.forDock() };
+    events.emit("changed");
+    await globalThis.waitForFrames(() => !result());
+    append("replacement");
+    await new Promise(requestAnimationFrame);
+    assert.equal(result(), null);
+    lumine.workspace.showDockItem(item);
+    assert.equal(result().textContent, "replacement");
+  });
+
   it("routes a real result into the output store selected by the restored pane", async (t) => {
     const previousEditor = store.editor;
     const previousActivePaneItem = store.activePaneItem;
