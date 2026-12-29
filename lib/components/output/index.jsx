@@ -1,6 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch"); // JSX factory
 const { ansiNodes, truncateOutput } = require("../../output/ansi-utils");
+const { committedStreamLength } = require("../../output/output-utils");
 const Traceback = require("../result-view/traceback");
 
 // Replaces @nteract/outputs. The upstream shape configured the renderers by
@@ -61,8 +62,54 @@ function renderRichMedia(data, metadata, renderers, options = {}) {
   return null;
 }
 
+// A newline makes a terminal line immutable, but it doesn't reset its ANSI
+// colours. Only split where an independent parse will see the same styles.
+const STREAM_CHUNK_SIZE = 2048;
+function isReset(text, index) {
+  return text.startsWith("\x1b[0m", index) || text.startsWith("\x1b[m", index);
+}
+
+function streamBoundary(text, start, committed) {
+  if (start + STREAM_CHUNK_SIZE > committed) return -1;
+  const end = text.indexOf("\n", start + STREAM_CHUNK_SIZE - 1) + 1;
+  if (!end || end > committed) return -1;
+  const chunk = text.slice(start, end);
+  const last = chunk.lastIndexOf("\x1b[");
+  if (last < 0 || isReset(chunk, last)) return end;
+  // Keep the reset on the next side of the split. Partial resets such as
+  // 39m can leave a background or a decoration active.
+  for (
+    let i = text.indexOf("\x1b[", end);
+    i !== -1 && i < committed;
+    i = text.indexOf("\x1b[", i + 2)
+  ) {
+    if (isReset(text, i)) return i;
+  }
+  return -1;
+}
+
+function streamNodes(output, text, cache) {
+  if (!cache) return ansiNodes(text);
+  const committed = Math.min(text.length, committedStreamLength(output));
+  if (!committed || cache.end > committed) return ansiNodes(text);
+  for (;;) {
+    const next = streamBoundary(text, cache.end, committed);
+    if (next < 0) break;
+    // Keep an inline formatting context for selection, copy and browser
+    // find. A block per chunk would introduce extra line boundaries.
+    // Own the small string. A slice held by a span could otherwise keep
+    // a different full-length backing string alive for every chunk.
+    const part = structuredClone(text.slice(cache.end, next));
+    cache.nodes.push(<span>{ansiNodes(part)}</span>);
+    cache.end = next;
+  }
+  if (!cache.end) return ansiNodes(text);
+  if (cache.end === text.length) return cache.nodes;
+  return [...cache.nodes, <span>{ansiNodes(text.slice(cache.end))}</span>];
+}
+
 /** stdout / stderr, with ANSI colour support. */
-function renderStreamText(output) {
+function renderStreamText(output, cache) {
   const { text: rawText, name } = output;
   if (!rawText) {
     return null;
@@ -72,7 +119,9 @@ function renderStreamText(output) {
 
   return (
     <div>
-      <pre className={`output-stream output-${name || "stdout"}`}>{ansiNodes(text)}</pre>
+      <pre className={`output-stream output-${name || "stdout"}`}>
+        {streamNodes(output, text, cache)}
+      </pre>
       {truncated ? <div className="output-truncated">... output truncated</div> : null}
     </div>
   );

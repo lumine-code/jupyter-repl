@@ -82,8 +82,44 @@ class ResultViewComponent {
       const { outputs } = this.store;
       if (outputs.length === 1 && this.refs.onlyBlock?.stillTruncated(outputs[0])) return;
       this.props.onContentChanged?.();
-      etch.update(this);
+      if (!this.deferStream()) etch.update(this);
     });
+  }
+
+  // Covered tabs can retain their entire layout. Only defer further writes
+  // to the same stream. A replacement must still release its old renderer,
+  // and an offscreen auto-height editor still sizes its parent.
+  deferStream() {
+    const { editor, showResult } = this.props;
+    const { outputs } = this.store;
+    if (
+      editor &&
+      showResult &&
+      outputs.length === 1 &&
+      outputs[0].output_type === "stream" &&
+      this.refs.onlyBlock?.content.output === outputs[0] &&
+      !editor.isDestroyed() &&
+      !editor.element.isVisible() &&
+      editor.element.isConnected &&
+      !editor.getAutoHeight()
+    ) {
+      if (!this.visibilitySubscription) {
+        const subscription = editor.element.onDidChangeVisibility((visible) => {
+          if (!visible || this.destroyed || this.visibilitySubscription !== subscription) return;
+          this.cancelDeferredStream();
+          etch.updateSync(this);
+        });
+        this.visibilitySubscription = subscription;
+      }
+      return true;
+    }
+    if (this.visibilitySubscription) this.cancelDeferredStream();
+    return false;
+  }
+
+  cancelDeferredStream() {
+    this.visibilitySubscription?.dispose();
+    this.visibilitySubscription = null;
   }
 
   watchLayout() {
@@ -337,6 +373,8 @@ class ResultViewComponent {
   };
 
   render() {
+    // A queued patch can run after the editor has already been covered.
+    if (this.virtualNode && this.deferStream()) return this.virtualNode;
     const { outputs, status } = this.store;
     const inlineStyle = this.inlineStyle();
 
@@ -454,6 +492,7 @@ class ResultViewComponent {
   }
 
   afterRender() {
+    if (this.destroyed || this.visibilitySubscription) return;
     const display = this.refs.display;
     const isPlain = this.layout.isPlain;
     if (display !== this.scrollbarElement) {
@@ -602,6 +641,8 @@ class ResultViewComponent {
     if (this.destroyed) return Promise.resolve();
     if (props) {
       const store = this.store;
+      if (Object.hasOwn(props, "editor") && props.editor !== this.props.editor)
+        this.cancelDeferredStream();
       const layout = this.layout;
       const owned = this._ownsLayout;
       this.props = { ...this.props, ...props };
@@ -627,6 +668,7 @@ class ResultViewComponent {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.cancelDeferredStream();
     // A bubble closed mid-drag would otherwise leave its window listeners
     // behind, still writing to a component nobody can see.
     this.endResize();

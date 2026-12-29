@@ -1,6 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
-const { renderOutput } = require("../output");
+const { renderOutput, renderStreamText } = require("../output");
 const { streamPrefixVersion } = require("../../output/output-utils");
 const { renderOptionsForOutput } = require("../../traceback/traceback-context");
 const media = require("../output/media");
@@ -64,6 +64,11 @@ function displayContent(previous, output, maxLength) {
     ((version != null && previous.version === version) || previous.text === output.text)
   )
     return previous;
+  let stream;
+  if (output.output_type === "stream") {
+    if (previous?.output === output && previous.maxLength === maxLength) stream = previous.stream;
+    stream ??= { end: 0, nodes: [] };
+  }
   return {
     output,
     maxLength,
@@ -71,7 +76,8 @@ function displayContent(previous, output, maxLength) {
     text: output.text,
     data: output.data,
     metadata: output.metadata,
-    node: renderDisplay(output),
+    stream,
+    node: stream ? renderStreamText(output, stream) : renderDisplay(output),
   };
 }
 

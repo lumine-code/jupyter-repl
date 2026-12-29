@@ -809,7 +809,7 @@ describe("measuring after attachment", () => {
     assert.equal(invalidations.mock.callCount(), 1);
     const renders = t.mock.method(view.component, "render");
     for (let i = 0; i < 100; i++) view.outputStore.appendOutput(stream("more\n"));
-    await lumine.views.getNextUpdatePromise();
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
     assert.equal(renders.mock.callCount(), 0);
     assert.equal(invalidations.mock.callCount(), 1);
     limit = 0;
@@ -819,6 +819,46 @@ describe("measuring after attachment", () => {
     assert.equal(invalidations.mock.callCount(), 2);
     assert.ok(view.element.textContent.includes("last"));
     await lumine.views.getNextUpdatePromise();
+  });
+
+  it("leaves the editor alone when a capped stream grows inside the same box", async (t) => {
+    const styles = lumine.themes.requireStylesheet(
+      require("node:path").join(__dirname, "../..", "styles", "main.css"),
+    );
+    t.after(() => styles.dispose());
+    const { editor, view } = await openResults(t);
+    globalThis.attachToDOM(view.element);
+    const invalidations = t.mock.method(
+      editor.element,
+      "invalidateBlockDecorationDimensions",
+      () => {},
+    );
+    const sync = t.mock.method(editor.component, "updateSync", () => {});
+    const append = (text) => {
+      view.outputStore.appendOutput(stream(text));
+      etch.updateSync(view.component);
+      view.component.afterRender();
+    };
+    append("log line\n".repeat(150));
+    const port = view.component.refs.display;
+    assert.equal(port.clientHeight, 600);
+    assert.ok(port.scrollHeight > port.clientHeight);
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
+    const box = view.element.getBoundingClientRect();
+    invalidations.mock.resetCalls();
+    sync.mock.resetCalls();
+    for (const text of ["more\n", "\r25%", "\r75%", "\r100%\n", "done"]) append(text);
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
+    assert.equal(view.element.getBoundingClientRect().height, box.height);
+    assert.equal(invalidations.mock.callCount(), 0);
+    assert.equal(sync.mock.callCount(), 0);
+    assert.ok(port.textContent.endsWith("100%\ndone"));
+    view.element.style.height = "200.125px";
+    append("!");
+    view.element.style.height = "200.375px";
+    append("!");
+    assert.equal(invalidations.mock.callCount(), 2);
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
   });
 
   it("measures an attached bubble synchronously, in the frame that grew it", async (t) => {
@@ -880,6 +920,27 @@ describe("measuring after attachment", () => {
     assert.equal(invalidations.mock.callCount(), views.length);
     // ...and they are flushed together.
     assert.equal(syncUpdates.mock.callCount(), 1);
+  });
+
+  it("cancels the last retired bubble's scheduled measurement and keeps the next one", async (t) => {
+    const { editor, views } = await openResults(t, 3);
+    for (const view of views) globalThis.attachToDOM(view.element);
+    t.mock.method(editor.element, "invalidateBlockDecorationDimensions", () => {});
+    const sync = t.mock.method(editor.component, "updateSync", () => {});
+    const grow = (view) => {
+      view.outputStore.appendOutput(stream("one\ntwo\n"));
+      etch.updateSync(view.component);
+      view.component.afterRender();
+    };
+    grow(views[0]);
+    views[0].destroy();
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
+    assert.equal(sync.mock.callCount(), 0);
+    grow(views[1]);
+    grow(views[2]);
+    views[1].destroy();
+    await new Promise((resolve) => lumine.views.updateDocument(resolve));
+    assert.equal(sync.mock.callCount(), 1);
   });
 });
 
