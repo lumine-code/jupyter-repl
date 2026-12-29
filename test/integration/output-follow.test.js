@@ -140,6 +140,55 @@ for (const surface of ["result bubble", "dock output"]) {
       assert.equal(scroller.scrollTop, 400);
     });
 
+    for (const delivered of [false, true]) {
+      it(`respects an upward move before its event with the follow event ${delivered ? "delivered" : "pending"}`, (t) => {
+        setAutoScroll(t, true);
+        afterRender();
+        assert.equal(scroller.scrollTop, 100);
+        if (delivered) scroller.dispatchEvent(new Event("scroll"));
+
+        // A wheel or thumb move has reached the port, but the next output
+        // patch runs before Chromium dispatches its scroll notification.
+        scroller.scrollTop = 25;
+        renderOutput(300);
+        assert.equal(scroller.scrollTop, 25);
+        scroller.dispatchEvent(new Event("scroll"));
+        renderOutput(400);
+        assert.equal(scroller.scrollTop, 25);
+        scrollTo(300);
+        renderOutput(500);
+        assert.equal(scroller.scrollTop, 400);
+      });
+    }
+
+    it("keeps following a clamped bottom through a shrink and a subsequent append", (t) => {
+      setAutoScroll(t, true);
+      afterRender();
+      assert.equal(scroller.scrollTop, 100);
+      scroller.scrollTop = 24.5;
+      renderOutput(125);
+      renderOutput(400);
+      assert.equal(scroller.scrollTop, 300);
+      scroller.scrollTop = 0;
+      renderOutput(100);
+      renderOutput(500);
+      assert.equal(scroller.scrollTop, 400);
+    });
+
+    it("ignores zero layout and a late scroll event while paused in a hidden port", (t) => {
+      setAutoScroll(t, true);
+      afterRender();
+      scrollTo(25);
+      Object.defineProperty(scroller, "clientHeight", { value: 0 });
+      scroller.scrollHeight = 0;
+      scrollTo(0);
+      afterRender();
+      Object.defineProperty(scroller, "clientHeight", { value: 100 });
+      scroller.scrollTop = 25;
+      renderOutput(400);
+      assert.equal(scroller.scrollTop, 25);
+    });
+
     it("preserves the scroll position when autoscroll is disabled", (t) => {
       setAutoScroll(t, false);
       scrollTo(100);
@@ -160,3 +209,59 @@ for (const surface of ["result bubble", "dock output"]) {
     });
   });
 }
+
+it("keeps the dock page when a user scroll precedes a new row and its own event", (t) => {
+  setAutoScroll(t, true);
+  const outputs = Array.from({ length: 60 }, (_, _id) => ({ ...stream(String(_id)), _id }));
+  const list = new ScrollList({ outputs });
+  t.after(() => list.destroy());
+  const port = list.element;
+  setScrollMetrics(port);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+  const first = port.querySelector(".scroll-list-item");
+  port.scrollTop = 25;
+  outputs.push({ ...stream("60"), _id: 60 });
+  list.update({ outputs });
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.ok(first === port.querySelector(".scroll-list-item"), "Keep the first visible output");
+  assert.equal(port.scrollTop, 25);
+  port.dispatchEvent(new Event("scroll"));
+  list.showLatest();
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+  assert.equal(port.lastElementChild.textContent, "60");
+});
+
+it("follows Latest and a new dock source independently of the previous bottom", (t) => {
+  setAutoScroll(t, true);
+  const outputs = Array.from({ length: 60 }, (_, _id) => ({ ...stream(String(_id)), _id }));
+  const list = new ScrollList({ outputs });
+  t.after(() => list.destroy());
+  const port = list.element;
+  setScrollMetrics(port);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+  list.showOlder();
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 0);
+  list.showLatest();
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+  port.scrollTop = 0;
+  list.update({ source: {}, outputs });
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+
+  // A queued page reset from the old source must not win on the new one.
+  list.showOlder();
+  list.update({ source: {}, outputs: [stream("new")] });
+  etch.updateSync(list);
+  list.readAfterUpdate();
+  assert.equal(port.scrollTop, 100);
+});

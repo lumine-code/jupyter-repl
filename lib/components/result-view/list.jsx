@@ -42,7 +42,7 @@ class ScrollList {
   selectPage(start) {
     const first = start === null ? null : this.outputs[start];
     this.pageAnchor = first?._id ?? first ?? null;
-    this.outputScroll.following = start === null;
+    this.outputScroll.reset(start === null);
     this.resetScroll = start !== null;
     return etch.update(this);
   }
@@ -143,17 +143,15 @@ class ScrollList {
     if (source !== this.source || this.outputs.length === 0) {
       this.source = source;
       this.pageAnchor = null;
+      this.resetScroll = false;
       this.mountedLiveOutputs = new WeakSet();
-      this.outputScroll.following = true;
-    } else if (
-      this.pageAnchor === null &&
-      !this.outputScroll.following &&
-      this.visibleStart != null
-    ) {
+      this.outputScroll.reset();
+    } else if (this.pageAnchor === null && this.visibleStart != null) {
       // New entries should not advance the page while the user reads older
       // content. Keep the first displayed entry if history still holds it.
       const latest = this.outputs[Math.max(0, this.outputs.length - PAGE_SIZE)];
-      if ((latest._id ?? latest) !== this.visibleStart) this.pageAnchor = this.visibleStart;
+      if ((latest._id ?? latest) !== this.visibleStart && !this.outputScroll.isFollowingPage())
+        this.pageAnchor = this.visibleStart;
     }
     return etch.update(this);
   }
