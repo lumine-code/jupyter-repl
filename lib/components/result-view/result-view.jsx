@@ -275,7 +275,7 @@ class ResultViewComponent {
     const scrollsVertically = clientHeight < scrollHeight;
     const scrollsHorizontally = clientWidth < scrollWidth;
     let { deltaX, deltaY } = event;
-    if (event.shiftKey && process.platform !== "darwin") [deltaX, deltaY] = [deltaY, deltaX];
+    if (event.shiftKey && !deltaX && process.platform !== "darwin") [deltaX, deltaY] = [deltaY, 0];
     const canScrollUp = scrollTop > 0 && deltaY < 0;
     const canScrollDown = scrollTop < scrollHeight - clientHeight && deltaY > 0;
     const canScrollLeft = scrollLeft > 0 && deltaX < 0;
@@ -357,7 +357,7 @@ class ResultViewComponent {
           <div
             className="result-actions"
             style={{ right: `${this.gutterRight}px` }}
-            onWheel={this.onControlWheel}
+            onWheel={this.wheelElement ? this.onControlWheel : null}
           >
             <button
               type="button"
@@ -385,7 +385,7 @@ class ResultViewComponent {
             className="result-resize"
             style={{ right: `${this.gutterRight}px`, bottom: `${this.gutterBottom}px` }}
             onMouseDown={this.startResize}
-            onWheel={this.onControlWheel}
+            onWheel={this.wheelElement ? this.onControlWheel : null}
           />
         )}
       </div>
@@ -447,6 +447,9 @@ class ResultViewComponent {
 
     this.outputScroll.attach(display);
     this.scrollToBottom(display, scrollHeight, clientHeight, isPlain);
+    // A listener on either control also makes native wheel input there
+    // wait for JavaScript. Only install it while there is an inner range.
+    const controlsChanged = Boolean(this.wheelElement) !== Boolean(scrollable);
     this.syncWheelHandler(scrollable ? display : null);
 
     // A clear-and-replace or trimmed history can keep the same count while
@@ -490,7 +493,7 @@ class ResultViewComponent {
     this.gutterRight = gutterRight;
     this.gutterBottom = gutterBottom;
 
-    if (changed) {
+    if (changed || controlsChanged) {
       etch.update(this);
     }
 
@@ -522,11 +525,16 @@ class ResultViewComponent {
     if (!display || this.destroyed) return;
     // stopPropagation covers the editor's JS handler. Chromium can also
     // chain a fresh gesture to the native editor port after a pause.
-    const contain =
-      this.wheelElement && lumine.config.get("jupyter-repl.outputScrollChaining") !== true;
-    const value = contain ? "contain" : "";
-    if (display.style.overscrollBehavior === value) return;
+    const chain =
+      this.wheelElement && lumine.config.get("jupyter-repl.outputScrollChaining") === true;
+    const value = this.wheelElement && !chain ? "contain" : "";
+    // Changing overscroll behavior alone can leave Chromium's scroll node
+    // using the old boundary after a live switch. Update its scrolling hint
+    // at the same time. Fitting results need neither property.
+    const hint = chain ? "scroll-position" : "";
+    if (display.style.overscrollBehavior === value && display.style.willChange === hint) return;
     display.style.overscrollBehavior = value;
+    display.style.willChange = hint;
     // Rail input follows the measured chain. Refresh the controller for
     // the current document, including after a move to a detached window.
     this.attachScrollbar();

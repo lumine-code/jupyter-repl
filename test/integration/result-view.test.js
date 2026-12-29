@@ -314,8 +314,10 @@ describe("the result bubble", () => {
     assert.equal(boundary(), "contain");
     lumine.config.set(key, true);
     assert.equal(boundary(), "auto");
+    assert.equal(display.style.willChange, "scroll-position");
     lumine.config.set(key, false);
     assert.equal(boundary(), "contain");
+    assert.equal(display.style.willChange, "");
 
     component.resizedHeight = display.scrollHeight + 20;
     etch.updateSync(component);
@@ -367,6 +369,32 @@ describe("the result bubble", () => {
     assert.equal(route.mock.callCount(), 3);
   });
 
+  it("returns both controls to the editor when a result fits, then restores routing", (t) => {
+    setOutputScrollChaining(t, false);
+    attachOverflowingResult();
+    component.layout.updatePosition({ editorWidth: 500, charWidth: 8 }, { sync: true });
+    component.afterRender();
+    const display = component.refs.display;
+    const routed = t.mock.method(component.scrollbar, "routeWheel", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    for (const expanded of [true, false]) {
+      component.expanded = expanded;
+      etch.updateSync(component);
+      component.afterRender();
+      etch.updateSync(component);
+      assert.equal(display.scrollHeight > display.clientHeight, !expanded);
+      assert.equal(Boolean(component.wheelElement), !expanded);
+      for (const selector of [".result-close", ".result-resize"]) {
+        const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 40 });
+        component.element.querySelector(selector).dispatchEvent(wheel);
+        assert.equal(wheel.defaultPrevented, !expanded);
+      }
+    }
+    assert.equal(routed.mock.callCount(), 2);
+  });
+
   it("can enable scroll chaining from a result edge into the editor", (t) => {
     setOutputScrollChaining(t, true);
     const { display, outerWheel } = observeWheel(t);
@@ -378,6 +406,23 @@ describe("the result bubble", () => {
     display.scrollTop = 100;
     display.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
     assert.equal(outerWheel.mock.callCount(), 1);
+  });
+
+  it("keeps Shift horizontal and diagonal input on the delivered axes when chaining", (t) => {
+    setOutputScrollChaining(t, true);
+    const { display, outerWheel } = observeWheel(t);
+    const wheel = (deltaX, deltaY) =>
+      display.dispatchEvent(
+        new WheelEvent("wheel", { bubbles: true, deltaX, deltaY, shiftKey: true }),
+      );
+    display.scrollTop = 0;
+    wheel(10, 0);
+    wheel(10, -5);
+    assert.equal(outerWheel.mock.callCount(), 2);
+    wheel(-10, 5);
+    assert.equal(outerWheel.mock.callCount(), 2);
+    wheel(0, 10);
+    assert.equal(outerWheel.mock.callCount(), process.platform === "darwin" ? 2 : 3);
   });
 
   it("lets wheel events pass through a result that has no scrolling", (t) => {
