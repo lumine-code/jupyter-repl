@@ -368,7 +368,7 @@
     "@jupyter-widgets/base": "^6.0.12",
     "@jupyter-widgets/controls": "^5.0.13",
     "@jupyterlab/services": "^7.6.7",
-    "@lumine-code/etch": "github:lumine-code/etch#89a103886646a151c818f5f5c809446592ca4f15",
+    "@lumine-code/etch": "github:lumine-code/etch#d52f792feb979710065c718a25ddbf8006d349c2",
     "@lumino/messaging": "^2.0.5",
     "anser": "^2.4.0",
     "cross-spawn": "^7.1.2",
