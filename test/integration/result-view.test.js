@@ -52,8 +52,8 @@ function drag(clientX, clientY) {
   window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX, clientY }));
 }
 
-function release() {
-  window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+function release(clientX, clientY) {
+  window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX, clientY }));
 }
 
 describe("the result bubble", () => {
@@ -433,6 +433,64 @@ describe("the result bubble", () => {
     assert.equal(outerWheel.mock.callCount(), 1);
   });
 
+  it("owns the primary resize through a secondary release and captures the final position", (t) => {
+    const onUserResize = t.mock.fn();
+    attachOverflowingResult({ onUserResize });
+    const display = component.refs.display;
+    const width = display.offsetWidth,
+      height = display.offsetHeight;
+    const grip = component.element.querySelector(".result-resize");
+    press(grip, 500, 500);
+    window.dispatchEvent(new MouseEvent("mouseup", { button: 2, buttons: 1 }));
+    assert.ok(component.resizeOrigin);
+    const button = document.createElement("button");
+    globalThis.attachToDOM(button);
+    button.addEventListener("mouseup", (event) => event.stopPropagation(), { once: true });
+    button.dispatchEvent(
+      new MouseEvent("mouseup", { button: 0, bubbles: true, clientX: 440, clientY: 460 }),
+    );
+    assert.equal(component.resizeOrigin, null);
+    assert.equal(component.resizedWidth, Math.max(MIN_RESIZE_WIDTH, width - 60));
+    assert.equal(component.resizedHeight, Math.max(MIN_RESIZE_HEIGHT, height - 40));
+    assert.deepEqual(
+      onUserResize.mock.calls.map((call) => call.arguments[0]),
+      [true, false],
+    );
+    drag(850, 850);
+    assert.equal(component.resizedHeight, Math.max(MIN_RESIZE_HEIGHT, height - 40));
+  });
+
+  it("bounds layout work during a resize burst and flushes the exact release before paint", async (t) => {
+    attachOverflowingResult();
+    const display = component.refs.display;
+    const height = display.offsetHeight;
+    const render = t.mock.method(component, "render");
+    press(component.element.querySelector(".result-resize"), 500, 500);
+    for (let i = 1; i <= 200; i++) drag(500 - i, 500 - i);
+    assert.ok(render.mock.callCount() <= 1, "synchronous renders: " + render.mock.callCount());
+    window.dispatchEvent(new MouseEvent("mouseup", { button: 0, clientX: 491, clientY: 467 }));
+    assert.equal(component.resizedHeight, Math.max(MIN_RESIZE_HEIGHT, height - 33));
+    assert.equal(display.style.height, component.resizedHeight + "px");
+    await new Promise(requestAnimationFrame);
+    assert.equal(display.style.height, component.resizedHeight + "px");
+    assert.equal(component.resizeOrigin, null);
+  });
+
+  it("retires a resize if the primary button has disappeared from a move", (t) => {
+    const onUserResize = t.mock.fn();
+    attachOverflowingResult({ onUserResize });
+    press(component.element.querySelector(".result-resize"), 500, 500);
+    drag(430, 470);
+    const height = component.resizedHeight;
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 2, clientX: 120, clientY: 165 }));
+    assert.equal(component.resizeOrigin, null);
+    assert.equal(component.resizedHeight, height);
+    assert.deepEqual(
+      onUserResize.mock.calls.map((call) => call.arguments[0]),
+      [true, false],
+    );
+  });
+
   it("resizes from the grip, clamps to a floor, and can be put back", (t) => {
     const onUserResize = t.mock.fn();
     attachOverflowingResult({ onUserResize });
@@ -459,7 +517,7 @@ describe("the result bubble", () => {
     assert.equal(component.resizedWidth, MIN_RESIZE_WIDTH);
     assert.equal(component.resizedHeight, MIN_RESIZE_HEIGHT);
 
-    release();
+    release(-5000, -5000);
     globalThis.assertCalledWith(onUserResize, false);
 
     // The window listeners went with the release, so a stray move is nothing.
@@ -481,7 +539,7 @@ describe("the result bubble", () => {
 
     press(component.element.querySelector(".result-resize"), 500, 500);
     drag(400, 400);
-    release();
+    release(400, 400);
     assert.notEqual(component.resizedHeight, null);
     assert.equal(component.isScroller, true);
 

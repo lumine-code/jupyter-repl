@@ -1,5 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
+const { AnimationFrame } = require("lumine");
 const { OutputDisplay } = require("./display");
 const { renderStatus } = require("./status");
 const actions = require("./output-actions");
@@ -144,6 +145,7 @@ class ResultViewComponent {
   };
 
   toggleExpand = () => {
+    this.endResize();
     this.expanded = !this.expanded;
     // A dragged height is a statement about this one box; fitting it to the
     // content, or putting it back under the cap, replaces that statement.
@@ -161,6 +163,7 @@ class ResultViewComponent {
   }
 
   resetSize = () => {
+    this.endResize();
     if (this.resizedWidth == null && this.resizedHeight == null) {
       return;
     }
@@ -183,10 +186,11 @@ class ResultViewComponent {
    */
   startResize = (event) => {
     const display = this.refs.display;
-    if (event.button !== 0 || !display) {
+    if (event.button !== 0 || !display || this.destroyed) {
       return;
     }
     this.endResize();
+    if (this.destroyed || this.resizeOrigin || display !== this.refs.display) return;
     // The editor ignores a mousedown inside a block decoration, so nothing
     // upstream starts a selection — but the press must not reach the bubble's
     // own handlers, and the default drag-select has to go.
@@ -205,7 +209,12 @@ class ResultViewComponent {
     }
     const { editorWidth, charWidth } = this.layout.position;
 
+    if (this.destroyed || display !== this.refs.display || !this.element.ownerDocument.defaultView)
+      return;
     this.resizeOrigin = {
+      frame: new AnimationFrame(),
+      dirty: false,
+      painted: false,
       x: event.clientX,
       y: event.clientY,
       width: display.offsetWidth,
@@ -213,8 +222,13 @@ class ResultViewComponent {
       maxWidth: editorWidth > 0 ? editorWidth - 2 * charWidth : Infinity,
     };
     this.resizeWindow = this.element.ownerDocument.defaultView;
-    this.resizeWindow.addEventListener("mousemove", this.moveResize);
-    this.resizeWindow.addEventListener("mouseup", this.endResize);
+    this.resizeWindow.addEventListener("mousemove", this.moveResize, true);
+    this.resizeWindow.addEventListener("mouseup", this.endResize, true);
+    this.resizeWindow.addEventListener("pointercancel", this.endResize, true);
+    if (editor && !editor.isDestroyed?.())
+      this.resizeOrigin.visibility = editor.element.onDidChangeVisibility?.((visible) => {
+        if (!visible) this.endResize();
+      });
     this.resizeWindow.addEventListener("blur", this.endResize);
     // The owner relaxes its re-measure budget for the duration: a drag is a
     // hand, and a hand cannot oscillate.
@@ -223,33 +237,61 @@ class ResultViewComponent {
 
   moveResize = (event) => {
     const origin = this.resizeOrigin;
-    if (!origin) {
-      return;
-    }
-    if (event.buttons === 0) {
-      this.endResize();
-      return;
-    }
-    this.resizedWidth = Math.max(
+    if (!origin) return;
+    if (!(event.buttons & 1)) return this.endResize();
+    this.resizeTo(event);
+    if (!origin.dirty) return;
+    // The first step updates the grip immediately. Subsequent motion can
+    // arrive many times per frame, even when only one size can be painted.
+    if (!origin.painted) this.paintResize();
+    else origin.frame.schedule(this.resizeWindow, this.paintResize);
+  };
+
+  resizeTo = (event) => {
+    const origin = this.resizeOrigin;
+    const width = Math.max(
       MIN_RESIZE_WIDTH,
       Math.min(origin.width + event.clientX - origin.x, origin.maxWidth),
     );
-    this.resizedHeight = Math.max(MIN_RESIZE_HEIGHT, origin.height + event.clientY - origin.y);
-    // Synchronously, so the box is under the cursor in the frame the move was
-    // reported in rather than the one after it.
+    const height = Math.max(MIN_RESIZE_HEIGHT, origin.height + event.clientY - origin.y);
+    if (width === this.resizedWidth && height === this.resizedHeight) return;
+    this.resizedWidth = width;
+    this.resizedHeight = height;
+    origin.dirty = true;
+  };
+
+  paintResize = () => {
+    const origin = this.resizeOrigin;
+    if (!origin?.dirty || this.destroyed) return;
+    origin.dirty = false;
+    origin.painted = true;
     etch.updateSync(this);
   };
 
-  endResize = () => {
-    if (!this.resizeOrigin) {
-      return;
+  endResize = (event) => {
+    const origin = this.resizeOrigin;
+    if (!origin) return;
+    if (event?.type === "mouseup") {
+      if (event.button !== 0 && event.buttons & 1) return;
+      if (
+        event.button === 0 &&
+        (origin.painted || event.clientX !== origin.x || event.clientY !== origin.y)
+      )
+        this.resizeTo(event);
     }
     this.resizeOrigin = null;
-    this.resizeWindow.removeEventListener("mousemove", this.moveResize);
-    this.resizeWindow.removeEventListener("mouseup", this.endResize);
+    this.resizeWindow.removeEventListener("mousemove", this.moveResize, true);
+    this.resizeWindow.removeEventListener("mouseup", this.endResize, true);
+    this.resizeWindow.removeEventListener("pointercancel", this.endResize, true);
     this.resizeWindow.removeEventListener("blur", this.endResize);
     this.resizeWindow = null;
-    this.props.onUserResize?.(false);
+    origin.frame.dispose();
+    origin.visibility?.dispose();
+    try {
+      if (origin.dirty && !this.destroyed) etch.updateSync(this);
+    } finally {
+      if (!this.resizeOrigin) this.props.onUserResize?.(false);
+    }
   };
 
   // The buttons and grip sit outside the scrolling display. Route them
