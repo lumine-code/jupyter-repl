@@ -355,13 +355,13 @@ class ResultViewComponent {
           // is here — copy, open, save and reset are words in the context menu,
           // which needs neither room nor hover to find.
           <div
-            className="result-actions"
+            className="result-actions close-icon-host"
             style={{ right: `${this.gutterRight}px` }}
             onWheel={this.wheelElement ? this.onControlWheel : null}
           >
             <button
               type="button"
-              className="result-close icon icon-x native-key-bindings"
+              className="result-close close-icon icon icon-x native-key-bindings"
               attributes={{ "aria-label": "Close result" }}
               onClick={this.props.destroy}
             />
