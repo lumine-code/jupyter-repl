@@ -253,14 +253,9 @@ describe("responsive output layout", () => {
       .dispatchEvent(
         new MouseEvent("mousedown", { button: 0, bubbles: true, clientX: 1000, clientY: 320 }),
       );
-    window.dispatchEvent(
-      new MouseEvent("mousemove", {
-        buttons: 1,
-        clientX: 1000 + 420 - startWidth,
-        clientY: 320,
-      }),
-    );
-    window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    const position = { clientX: 1000 + 420 - startWidth, clientY: 320 };
+    window.dispatchEvent(new MouseEvent("mousemove", { ...position, buttons: 1 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { ...position, button: 0, bubbles: true }));
 
     assert.equal(component.resizedWidth, 420);
     assert.ok(isCloseTo(width(container), 422, 0));
