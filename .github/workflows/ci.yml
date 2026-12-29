@@ -220,6 +220,19 @@ jobs:
       - name: Install package dependencies
         working-directory: jupyter-repl
         run: npm ci --ignore-scripts
+      # The frozen control imports MathJax directly. Keep the last working
+      # dependency set from before the candidate moved MathJax into Core.
+      - name: Install the pre-migration dependencies for the original runtime
+        if: runner.os == 'Linux'
+        working-directory: jupyter-repl
+        run: |
+          dependency_revision=2c250d2b918d224b31e27d795c11866ff9cde8b4
+          git fetch --no-tags --depth=1 origin "$dependency_revision"
+          control_deps="$RUNNER_TEMP/jupyter-control-dependencies"
+          mkdir -p "$control_deps"
+          git archive "$dependency_revision" .npmrc package.json package-lock.json | tar -x -C "$control_deps"
+          (cd "$control_deps" && npm ci --ignore-scripts)
+          ln -s "$control_deps/node_modules" "$GITHUB_WORKSPACE/jupyter-repl-original/node_modules"
       - name: Install editor dependencies
         working-directory: lumine
         run: |
@@ -254,7 +267,6 @@ jobs:
         working-directory: lumine-control
         timeout-minutes: 20
         run: |
-          ln -s "$GITHUB_WORKSPACE/jupyter-repl/node_modules" "$GITHUB_WORKSPACE/jupyter-repl-original/node_modules"
           # The original control uses the frozen pre-migration version of each case.
           control_revision=9eb83ef3237769e4f586dfb0049e638e254ea14f
           git -C ../jupyter-repl fetch --no-tags --depth=1 origin "$control_revision"
