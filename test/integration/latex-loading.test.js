@@ -50,6 +50,35 @@ describe("math in Jupyter output views", () => {
     return root;
   }
 
+  it("leaves foreign spinners and autocomplete descriptions to their own stylesheets", () => {
+    const spinner = document.createElement("div");
+    spinner.className = "spinner";
+    const bar = spinner.appendChild(document.createElement("div"));
+    host.appendChild(spinner);
+    assert.equal(getComputedStyle(bar).animationName, "none");
+    assert.notEqual(getComputedStyle(bar).width, "2px");
+
+    const list = document.createElement("autocomplete-suggestion-list");
+    list.className = "select-list popover-list";
+    const description = list.appendChild(document.createElement("div"));
+    description.className = "suggestion-description";
+    host.appendChild(list);
+    assert.equal(getComputedStyle(description).maxWidth, "none");
+  });
+
+  it("stops the waiting animation in a retained editor and restores it on return", () => {
+    const bar = kernelHost.querySelector(".spinner > div");
+    const animation = getComputedStyle(bar).animationName;
+    kernelHost.setAttribute("data-pane-layout-inactive", "");
+    assert.equal(getComputedStyle(bar).animationName, "none");
+    kernelHost.classList.add("lumine-dock-content-wrapper");
+    kernelHost.inert = true;
+    kernelHost.removeAttribute("data-pane-layout-inactive");
+    assert.equal(getComputedStyle(bar).animationName, "none");
+    kernelHost.inert = false;
+    assert.equal(getComputedStyle(bar).animationName, animation);
+  });
+
   for (const scope of ["jupyter-repl", "notebook-output"]) {
     it(`uses the kernel waiting animation in ${scope} until SVG is ready`, async (t) => {
       host.className = scope;
@@ -68,7 +97,9 @@ describe("math in Jupyter output views", () => {
         const kernelAnimation = getComputedStyle(kernelWaiting[index]);
         assert.equal(
           animation.animationName,
-          matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "stretchdelay",
+          matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "none"
+            : "jupyter-waiting-stretch",
         );
         assert.equal(animation.animationDuration, kernelAnimation.animationDuration);
         assert.equal(animation.animationDelay, kernelAnimation.animationDelay);

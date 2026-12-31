@@ -3,12 +3,12 @@
 const etch = require("@lumine-code/etch"); // JSX factory
 function renderSpinner(style, className = "inline-container spinner") {
   return (
-    <div className={className} style={style}>
-      <div className="rect1" />
-      <div className="rect2" />
-      <div className="rect3" />
-      <div className="rect4" />
-      <div className="rect5" />
+    <div className={`${className} jupyter-waiting`} style={style}>
+      <div className="jupyter-waiting-bar rect1" />
+      <div className="jupyter-waiting-bar rect2" />
+      <div className="jupyter-waiting-bar rect3" />
+      <div className="jupyter-waiting-bar rect4" />
+      <div className="jupyter-waiting-bar rect5" />
     </div>
   );
 }
