@@ -117,7 +117,7 @@ describe("the output service bootstrap", () => {
 });
 
 describe("the output data bootstrap", () => {
-  it("accumulates terminal text without loading JSX, Etch or ANSI rendering", () => {
+  it("accumulates terminal text without loading Etch or ANSI rendering", () => {
     const requested = [];
     const isolatedModule = { exports: {} };
     vm.runInNewContext(

@@ -38,7 +38,7 @@ function setOutputScrollChaining(t, value) {
   );
 }
 
-// The floor the grip clamps to, mirrored from result-view.jsx.
+// The floor the grip clamps to, mirrored from result-view.js.
 const MIN_RESIZE_WIDTH = 64;
 const MIN_RESIZE_HEIGHT = 32;
 

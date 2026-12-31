@@ -1,13 +1,9 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
-const path = require("path");
-
-// The package is migrating off the `/** @babel */` pragma onto plain
-// CommonJS. During the migration both formats coexist, and the seam between
-// them is silent: nothing type-checks a `require`, so a module that exports its
-// class as `module.exports` but is read as `.default` just yields `undefined`
-// and fails much later. These specs pin the two rules that seam depends on.
+const fs = require("node:fs");
+const path = require("node:path");
+const { wrap } = require("node:module");
+const { Script } = require("node:vm");
 
 const LIB = path.join(__dirname, "../..", "lib");
 
@@ -29,35 +25,22 @@ function isBabel(source) {
 }
 
 describe("module format", () => {
-  it("keeps the pragma only on files that still need Babel", () => {
-    const offenders = [];
+  it("parses the package's own CommonJS modules without the editor compiler", () => {
     eachLibFile((full, rel) => {
+      if (rel.startsWith("vendor/")) return;
       const source = fs.readFileSync(full, "utf8");
-      if (!isBabel(source)) {
-        return;
-      }
-      // JSX and the mobx `@observer` decorator are the only things left that
-      // Babel is carrying. A pragma without either is dead weight.
-      const needsBabel = /@jsx\s|["']react["']|["']mobx-react["']|^\s*@observer/m.test(source);
-      if (!needsBabel) {
-        offenders.push(rel);
-      }
+      assert.equal(path.extname(rel), ".js", rel);
+      assert.ok(!isBabel(source), rel);
+      assert.doesNotThrow(() => new Script(wrap(source), { filename: rel }));
     });
-    assert.deepEqual(offenders, []);
   });
 
-  it("requires etch in every .jsx file that contains a tag", () => {
-    // The JSX factory is `etch.dom` (lumine/src/babel.config.js), so a tag
-    // compiles to a reference to `etch` that never appears in the source.
-    // eslint therefore cannot see it missing, and the file throws
-    // "etch is not defined" only when something finally renders it.
+  it("loads the Etch factory in every module that builds views", () => {
     const offenders = [];
     eachLibFile((full, rel) => {
-      if (!rel.endsWith(".jsx")) {
-        return;
-      }
+      if (rel.startsWith("vendor/")) return;
       const source = fs.readFileSync(full, "utf8");
-      const hasTag = /<[A-Za-z][\w.-]*[\s/>]|<>/.test(source);
+      const hasTag = /\bdom\s*\(/.test(source);
       const requiresEtch = /require\(\s*["']@lumine-code\/etch["']\s*\)/.test(source);
       if (hasTag && !requiresEtch) {
         offenders.push(rel);
@@ -66,27 +49,21 @@ describe("module format", () => {
     assert.deepEqual(offenders, []);
   });
 
-  it("uses only classes as JSX tags", () => {
-    // Etch calls a function tag with `new` and takes `.element` off the result,
-    // so a plain function used as a tag renders `undefined` and the patch dies
-    // with "appendChild: parameter 1 is not of type 'Node'" — far from the
-    // component at fault, and only on the branch that renders it. A stateless
-    // renderer has to be called, not spelled as a tag.
+  it("uses classes for Etch component tags", () => {
+    // Etch constructs component tags with new and reads their element.
+    // A stateless renderer has to be called directly.
     const offenders = [];
     eachLibFile((full, rel) => {
-      if (!rel.endsWith(".jsx")) {
-        return;
-      }
+      if (rel.startsWith("vendor/")) return;
       const source = fs.readFileSync(full, "utf8");
       const tags = new Set(
-        [...source.matchAll(/<([A-Z][A-Za-z0-9_]*)[\s/>]/g)].map((match) => match[1]),
+        [...source.matchAll(/\bdom\(\s*([A-Z][A-Za-z0-9_]*)\s*[,)]/g)].map((match) => match[1]),
       );
       for (const tag of tags) {
         // Imported components are checked where they are defined.
-        const declaredHere = new RegExp(`^(class|function)\\s+${tag}\\b`, "m").test(source);
         const isFunction = new RegExp(`^function\\s+${tag}\\b`, "m").test(source);
-        if (declaredHere && isFunction) {
-          offenders.push(`${rel}: <${tag}> is a function, not a class`);
+        if (isFunction) {
+          offenders.push(`${rel} uses ${tag} as a constructor`);
         }
       }
     });

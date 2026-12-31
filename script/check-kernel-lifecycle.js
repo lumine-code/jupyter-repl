@@ -24,7 +24,6 @@ const { terminateOwnedProcess } = require(
   path.resolve(corePath, "src/platform/process/process-tree.js"),
 );
 const runtime = { Emitter, Disposable, CompositeDisposable, terminateOwnedProcess };
-const esbuild = require("esbuild");
 const libRoot = path.resolve(__dirname, "../lib");
 const temporaryParent = fs.realpathSync.native(
   process.env.LUMINE_TEST_TEMP_DIR || process.env.RUNNER_TEMP || os.tmpdir(),
@@ -84,14 +83,6 @@ Module._load = function (name, parent, isMain) {
   if (name === "lumine") return runtime;
   if (name === "./store" && parent?.filename.startsWith(libRoot + path.sep)) return editorStore;
   return originalLoad.call(this, name, parent, isMain);
-};
-require.extensions[".jsx"] = (module, filename) => {
-  const { code } = esbuild.transformSync(fs.readFileSync(filename, "utf8"), {
-    loader: "jsx",
-    format: "cjs",
-    jsxFactory: "etch.dom",
-  });
-  module._compile(code, filename);
 };
 
 const ZMQKernel = require("../lib/zmq-kernel");
