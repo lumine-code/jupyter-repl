@@ -335,19 +335,25 @@ describe("nine-package Jupyter lifecycle", () => {
     watch.setCode("value");
     watch.outputStore.appendOutput({ output_type: "stream", name: "stdout", text: "retained" });
     const pane = await lumine.workspace.open(watches.WATCHES_URI);
-    require("@lumine-code/etch").updateSync(pane.component);
+    // The Watches package owns the Etch instance that mounted this component.
+    await pane.component.update();
     const firstEditor = [...watches.getSession().storeFor(session).editors.keys()][0];
+    assert.ok(firstEditor, "Watches mounted the expression editor");
     const output = main("jupyter-repl").provideJupyterOutput();
     const replacement = new Proxy(output, {});
     const edge = lumine.packages.serviceHub.provide("jupyter.output", "1.0.0", replacement);
     edges.push(edge);
     await flush();
-    require("@lumine-code/etch").updateSync(pane.component);
-    assert.equal(watches.getSession().outputService, replacement);
-    assert.equal(watches.getSession().storeFor(session).watches[0], watch);
+    await pane.component.update();
+    assert.ok(watches.getSession().outputService === replacement, "Watches uses the new provider");
+    const store = watches.getSession().storeFor(session);
+    assert.ok(store.watches[0] === watch, "Watches retained the original watch");
     assert.equal(watch.getCode(), "value");
     assert.equal(watch.outputStore.outputs[0].text, "retained");
-    assert.equal([...watches.getSession().storeFor(session).editors.keys()][0], firstEditor);
+    assert.ok(
+      [...store.editors.keys()][0] === firstEditor,
+      "Watches retained the expression editor",
+    );
     edge.dispose();
     await flush();
     assert.notEqual(pane.destroyed, true);
